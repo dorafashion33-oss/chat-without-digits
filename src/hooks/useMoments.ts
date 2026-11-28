@@ -90,8 +90,10 @@ export function useMoments(currentUserId: string | undefined) {
     return () => { supabase.removeChannel(channel); };
   }, [fetchMoments]);
 
-  const recordView = useCallback(async (momentId: string) => {
+    const recordView = useCallback(async (momentId: string, ownerId?: string) => {
     if (!currentUserId) return;
+    // Apna khud ka moment dekhne par view count na badhaye
+    if (ownerId && ownerId === currentUserId) return;
     await supabase.from("moment_views").upsert(
       { moment_id: momentId, viewer_id: currentUserId },
       { onConflict: "moment_id,viewer_id" }
