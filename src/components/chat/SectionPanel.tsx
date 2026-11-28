@@ -226,8 +226,20 @@ const MomentsPanel = ({
   const [newText, setNewText] = useState("");
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [posting, setPosting] = useState(false);
-  const [viewingMoment, setViewingMoment] = useState<Moment | null>(null);
+  const [viewingMomentId, setViewingMomentId] = useState<string | null>(null);
+  const [showViewersList, setShowViewersList] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // Always reactive to latest moments & views
+  const viewingMoment = moments.find((m) => m.id === viewingMomentId) || null;
+
+  const formatViewTime = (dateString: string) => {
+    const diff = Math.floor((Date.now() - new Date(dateString).getTime()) / 1000);
+    if (diff < 60) return tr(lang, "Just now", "अभी");
+    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+    return new Date(dateString).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  };
 
   const handlePost = async () => {
     if (!newText.trim() && !mediaFile) return;
@@ -248,7 +260,7 @@ const MomentsPanel = ({
           {onBack && (
             <button
               onClick={onBack}
-              className="grid h-8 w-8 place-items-center rounded-lg border-2 border-[#0a0a0a] bg-white text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a] lg:hidden"
+              className="grid h-8 w-8 place-items-center rounded-lg border-2 border-[#0a0a0a] bg-white text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a] lg:hidden active:scale-95 transition-transform"
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
@@ -301,15 +313,18 @@ const MomentsPanel = ({
           moments.map((m) => (
             <div
               key={m.id}
+              role="button"
+              tabIndex={0}
               onClick={() => {
-                setViewingMoment(m);
-                onRecordView(m.id);
+                setViewingMomentId(m.id);
+                setShowViewersList(false);
+                onRecordView(m.id, m.user_id);
               }}
-              className="bz-card p-3 cursor-pointer hover:bg-white transition-all shadow-[0_3px_0_0_#0a0a0a]"
+              className="bz-card p-3 cursor-pointer hover:bg-white active:scale-[0.99] transition-all shadow-[0_3px_0_0_#0a0a0a] touch-manipulation"
             >
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2">
-                 {/* 🇮🇳 Tiranga Moment Rotating Status Ring */}
+                  {/* 🇮🇳 Tiranga Moment Rotating Status Ring */}
                   <div className="relative h-8 w-8 flex items-center justify-center flex-shrink-0">
                     <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-[#FF9933] via-white to-[#138808] border border-[#0a0a0a] animate-[spin_6s_linear_infinite]" />
                     <div className="relative h-7 w-7 rounded-full overflow-hidden bg-white z-10">
@@ -322,7 +337,14 @@ const MomentsPanel = ({
                       )}
                     </div>
                   </div>
-                  <span className="text-xs font-black text-[#0a0a0a]">@{m.profile?.username || "user"}</span>
+                  <div>
+                    <span className="text-xs font-black text-[#0a0a0a] block">@{m.profile?.username || "user"}</span>
+                    {m.user_id === currentUserId && (
+                      <span className="text-[9px] font-bold text-emerald-700 bg-emerald-100 px-1 rounded">
+                        {tr(lang, "Your Story", "आपकी स्टोरी")}
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <span className="text-[10px] font-mono text-[#5b5b55]">
                   {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
@@ -334,8 +356,8 @@ const MomentsPanel = ({
               )}
               {m.text && <p className="text-xs font-semibold text-[#0a0a0a]">{m.text}</p>}
               <div className="mt-2 flex items-center justify-between text-[10px] font-mono font-bold text-[#5b5b55]">
-                <span className="flex items-center gap-1">
-                  <Eye className="h-3 w-3" /> {m.view_count || m.views?.length || 0} {tr(lang, "views", "देखा")}
+                <span className="flex items-center gap-1 text-emerald-800">
+                  <Eye className="h-3 w-3" /> {m.views?.length || m.view_count || 0} {tr(lang, "views", "देखा")}
                 </span>
                 <span className="text-blue-600 font-bold">{tr(lang, "Tap to view story ›", "स्टोरी देखें ›")}</span>
               </div>
@@ -345,12 +367,21 @@ const MomentsPanel = ({
       </div>
 
       {viewingMoment && (
-        <Dialog open={!!viewingMoment} onOpenChange={() => setViewingMoment(null)}>
-            <DialogContent className="max-w-sm overflow-hidden p-0 rounded-3xl border-4 border-[#0a0a0a] bg-white shadow-[0_10px_0_0_#0a0a0a]">
+        <Dialog
+          open={!!viewingMoment}
+          onOpenChange={(isOpen) => {
+            if (!isOpen) {
+              setViewingMomentId(null);
+              setShowViewersList(false);
+            }
+          }}
+        >
+          <DialogContent className="max-w-sm overflow-hidden p-0 rounded-3xl border-4 border-[#0a0a0a] bg-white shadow-[0_10px_0_0_#0a0a0a]">
             {/* ⏱️ Story 5-Second Running Progress Bar */}
             <div className="h-1.5 w-full bg-black/15 overflow-hidden">
               <div className="h-full bg-gradient-to-r from-[#FF9933] via-white to-[#138808] animate-progress origin-left" />
             </div>
+
             <div className="border-b-2 border-[#0a0a0a] bg-[#FFF6B8] p-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="grid h-8 w-8 place-items-center rounded-lg border-2 border-[#0a0a0a] gradient-brand text-xs font-black text-white">
@@ -366,50 +397,127 @@ const MomentsPanel = ({
                 </div>
               </div>
               <button
-                onClick={() => setViewingMoment(null)}
-                className="grid h-7 w-7 place-items-center rounded-lg border-2 border-[#0a0a0a] bg-white shadow-[0_2px_0_0_#0a0a0a]"
+                onClick={() => {
+                  setViewingMomentId(null);
+                  setShowViewersList(false);
+                }}
+                className="grid h-7 w-7 place-items-center rounded-lg border-2 border-[#0a0a0a] bg-white shadow-[0_2px_0_0_#0a0a0a] active:scale-95"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="p-4 bz-grid-paper space-y-3">
-              {viewingMoment.image_url ? (
-                <img
-                  src={viewingMoment.image_url}
-                  alt="Moment"
-                  className="w-full max-h-[380px] rounded-2xl object-cover border-2 border-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a]"
-                />
-              ) : (
-                <div className="min-h-[180px] flex items-center justify-center p-6 rounded-2xl border-2 border-[#0a0a0a] bg-[#FCE314] text-[#0a0a0a] text-center font-black text-base shadow-[0_4px_0_0_#0a0a0a]">
-                  {viewingMoment.text}
-                </div>
-              )}
-
-              {viewingMoment.image_url && viewingMoment.text && (
-                <p className="text-xs font-bold text-[#0a0a0a] bg-white p-2.5 rounded-xl border-2 border-[#0a0a0a]">
-                  {viewingMoment.text}
-                </p>
-              )}
-
-              <div className="flex items-center justify-between pt-2 border-t-2 border-[#0a0a0a]/15 text-xs font-bold">
-                <span className="flex items-center gap-1.5 text-emerald-800">
-                  <Eye className="h-4 w-4" /> {viewingMoment.view_count || viewingMoment.views?.length || 0} Views
-                </span>
-                {viewingMoment.user_id === currentUserId && (
+            {/* 👁️ Viewers Drawer vs Story Content */}
+            {showViewersList ? (
+              <div className="p-4 bz-grid-paper space-y-3 min-h-[300px] max-h-[420px] overflow-y-auto">
+                <div className="flex items-center justify-between pb-2 border-b-2 border-[#0a0a0a]/15">
                   <button
-                    onClick={() => {
-                      onDeleteMoment(viewingMoment.id);
-                      setViewingMoment(null);
-                      toast.success(tr(lang, "Moment deleted", "मोमेंट हटा दिया गया"));
-                    }}
-                    className="flex items-center gap-1 text-red-600 hover:underline"
+                    onClick={() => setShowViewersList(false)}
+                    className="flex items-center gap-1.5 text-xs font-black text-[#0a0a0a] hover:underline"
                   >
-                    <Trash2 className="h-3.5 w-3.5" /> Delete
+                    <ArrowLeft className="h-3.5 w-3.5" /> {tr(lang, "Back to Story", "वापस स्टोरी पर")}
                   </button>
+                  <span className="text-xs font-black text-[#0a0a0a] flex items-center gap-1 bg-[#FFF6B8] px-2 py-0.5 rounded-full border border-[#0a0a0a]">
+                    <Eye className="h-3.5 w-3.5 text-emerald-700" />
+                    {viewingMoment.views?.length || 0} {tr(lang, "Viewers", "दर्शक")}
+                  </span>
+                </div>
+
+                {!viewingMoment.views || viewingMoment.views.length === 0 ? (
+                  <div className="py-12 text-center space-y-2">
+                    <div className="grid h-12 w-12 place-items-center rounded-2xl border-2 border-[#0a0a0a] bg-[#FFF6B8] mx-auto shadow-[0_2px_0_0_#0a0a0a]">
+                      <Eye className="h-6 w-6 text-[#0a0a0a]" />
+                    </div>
+                    <p className="text-xs font-black text-[#0a0a0a]">{tr(lang, "No views yet", "अभी तक किसी ने नहीं देखा")}</p>
+                    <p className="text-[10px] font-mono text-[#5b5b55] max-w-[200px] mx-auto">
+                      {tr(lang, "When contacts view this moment, they'll appear here.", "जब कोई आपका मोमेंट देखेगा, तो वह यहाँ दिखेगा।")}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {viewingMoment.views.map((v, idx) => (
+                      <div
+                        key={v.viewer_id || idx}
+                        className="flex items-center justify-between p-2.5 rounded-xl border-2 border-[#0a0a0a] bg-white shadow-[0_2px_0_0_#0a0a0a]"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="h-8 w-8 rounded-full border-2 border-[#0a0a0a] overflow-hidden flex-shrink-0 bg-white">
+                            {v.profile?.avatar_url ? (
+                              <img src={v.profile.avatar_url} alt="" className="h-full w-full object-cover" />
+                            ) : (
+                              <div className="h-full w-full gradient-brand flex items-center justify-center text-[11px] font-black text-white">
+                                {(v.profile?.display_name || v.profile?.username || "U")[0]?.toUpperCase()}
+                              </div>
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-black text-[#0a0a0a] truncate">
+                              {v.profile?.display_name || `@${v.profile?.username || "user"}`}
+                            </p>
+                            <p className="text-[10px] font-mono text-[#5b5b55] truncate">
+                              @{v.profile?.username || "user"}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="text-[10px] font-mono font-bold text-[#5b5b55] flex-shrink-0">
+                          {formatViewTime(v.viewed_at)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
-            </div>
+            ) : (
+              <div className="p-4 bz-grid-paper space-y-3">
+                {viewingMoment.image_url ? (
+                  <img
+                    src={viewingMoment.image_url}
+                    alt="Moment"
+                    className="w-full max-h-[380px] rounded-2xl object-cover border-2 border-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a]"
+                  />
+                ) : (
+                  <div className="min-h-[180px] flex items-center justify-center p-6 rounded-2xl border-2 border-[#0a0a0a] bg-[#FCE314] text-[#0a0a0a] text-center font-black text-base shadow-[0_4px_0_0_#0a0a0a]">
+                    {viewingMoment.text}
+                  </div>
+                )}
+
+                {viewingMoment.image_url && viewingMoment.text && (
+                  <p className="text-xs font-bold text-[#0a0a0a] bg-white p-2.5 rounded-xl border-2 border-[#0a0a0a]">
+                    {viewingMoment.text}
+                  </p>
+                )}
+
+                <div className="flex items-center justify-between pt-2 border-t-2 border-[#0a0a0a]/15 text-xs font-bold">
+                  {viewingMoment.user_id === currentUserId ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowViewersList(true)}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-[#0a0a0a] bg-[#FFF6B8] text-[#0a0a0a] hover:bg-yellow-200 shadow-[0_2px_0_0_#0a0a0a] active:translate-y-0.5 transition-all text-xs font-black"
+                    >
+                      <Eye className="h-3.5 w-3.5 text-emerald-700" />
+                      <span>{viewingMoment.views?.length || 0} {tr(lang, "Views • Who viewed ›", "देखा • किसने देखा ›")}</span>
+                    </button>
+                  ) : (
+                    <span className="flex items-center gap-1.5 text-emerald-800">
+                      <Eye className="h-4 w-4" /> {viewingMoment.view_count || viewingMoment.views?.length || 0} {tr(lang, "Views", "व्यूज")}
+                    </span>
+                  )}
+                  {viewingMoment.user_id === currentUserId && (
+                    <button
+                      onClick={() => {
+                        onDeleteMoment(viewingMoment.id);
+                        setViewingMomentId(null);
+                        setShowViewersList(false);
+                        toast.success(tr(lang, "Moment deleted", "मोमेंट हटा दिया गया"));
+                      }}
+                      className="flex items-center gap-1 text-red-600 hover:underline text-xs font-black"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" /> {tr(lang, "Delete", "डिलीट")}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
           </DialogContent>
         </Dialog>
       )}
