@@ -1,4 +1,4 @@
-import { syncPush } from "@/lib/push";
+import { syncPush, enablePush } from "@/lib/push";
 import { runAutoCleanup } from "@/lib/autoCleanup";
 import { listenForRemoteLogout } from "@/lib/buzzConnect";
 import { toast } from "sonner";
@@ -35,6 +35,7 @@ const Index = () => {
   const [activeSection, setActiveSection] = useState<NavSection>("streams");
   const [showGroups, setShowGroups] = useState(false);
   const [username, setUsername] = useState<string>("");
+  const [showPushPrompt, setShowPushPrompt] = useState(false);
 
   const currentUserId = session?.user?.id;
   const { threads, profiles, sendMessage, deleteMessage, editMessage, markAsRead, sendTyping, typingUsers, clearChat, deleteChat } = useRealtimeMessages(currentUserId);
@@ -49,12 +50,28 @@ const Index = () => {
     groupCall.startGroupCall(groupId, gName, memberIds, type);
   }, [groupCall, fetchGroupMembers, currentUserId]);
 
-      useEffect(() => {
+  useEffect(() => {
     if (currentUserId) {
       syncPush(currentUserId);
       runAutoCleanup(currentUserId);
+
+      // Agar user ne abhi tak notification permission decide nahi ki hai, toh WhatsApp Web jaisa prompt banner dikhayein
+      if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "default") {
+        setShowPushPrompt(true);
+      }
     }
   }, [currentUserId]);
+
+  const handleEnablePushNotification = async () => {
+    if (!currentUserId) return;
+    const ok = await enablePush(currentUserId);
+    if (ok) {
+      setShowPushPrompt(false);
+      toast.success("Notifications enabled! 🔔 Never miss messages or calls.");
+    } else {
+      toast.error("Notification permission was not granted.");
+    }
+  };
 
   // Remote Logout Listener: Phone se disconnect hote hi ye computer instant log out ho jayega
   useEffect(() => {
@@ -231,6 +248,33 @@ const Index = () => {
 
         {/* Left panel */}
         <div className={`h-full w-full min-w-0 flex-shrink-0 border-r border-border lg:w-[380px] ${isMobileChatOpen ? "hidden lg:block" : "block"}`}>
+          {/* WhatsApp Web Style Turn On Notification Banner */}
+          {showPushPrompt && (
+            <div className="bg-gradient-to-r from-[#FFF6E9] via-white to-[#E9F8EC] p-3 border-b-2 border-[#0a0a0a] flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-base flex-shrink-0">🔔</span>
+                <p className="font-black text-[#0a0a0a] truncate">
+                  Get notified of new messages & calls
+                </p>
+              </div>
+              <div className="flex items-center gap-1 flex-shrink-0">
+                <button
+                  onClick={handleEnablePushNotification}
+                  className="bz-btn bz-btn-yellow px-2.5 py-1 text-[10px] font-black uppercase rounded shadow-sm"
+                >
+                  Turn On
+                </button>
+                <button
+                  onClick={() => setShowPushPrompt(false)}
+                  className="p-1 text-neutral-500 hover:text-black font-bold"
+                  aria-label="Close notification banner"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+          )}
+
           {isStreamsSection ? (
             showGroups ? (
               <GroupSidebar
@@ -241,7 +285,7 @@ const Index = () => {
                 onBack={() => setShowGroups(false)}
               />
             ) : (
-                <ChatSidebar
+              <ChatSidebar
                 threads={threads}
                 profiles={profiles}
                 activeChatId={activeChatId}
@@ -253,7 +297,6 @@ const Index = () => {
                 onClearChat={clearChat}
                 onDeleteChat={deleteChat}
               />
-              
             )
           ) : (
             <SectionPanel
@@ -293,7 +336,7 @@ const Index = () => {
               onDeleteMessage={deleteGroupMessage}
             />
           ) : isStreamsSection && activeThread ? (
-              <ChatWindow
+            <ChatWindow
               thread={activeThread}
               currentUserId={session.user.id}
               onSendMessage={handleSendMessage}
@@ -307,7 +350,6 @@ const Index = () => {
               onClearChat={clearChat}
               onDeleteChat={deleteChat}
             />
-
           ) : (
             <EmptyChat />
           )}
