@@ -3,6 +3,7 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useCallSounds } from "./useCallSounds";
+import { recordCallLog } from "@/lib/callHistory";
 
 export type CallState = "idle" | "calling" | "ringing" | "connected" | "ended";
 export type CallType = "voice" | "video";
@@ -26,52 +27,77 @@ export function useWebRTC(currentUserId: string | undefined) {
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
   const durationIntervalRef = useRef<ReturnType<typeof setInterval>>();
-  const currentCallIdRef = useRef<string | null>(null);
   const callingTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
+  const isInitiatorRef = useRef(false);
 
   const { playRingtone, playDialTone, stopSound } = useCallSounds();
 
-  const saveCallHistory = useCallback(async (calleeId: string, type: CallType, status: string, duration: number) => {
-    if (!currentUserId) return;
-    try {
-      await supabase.from("call_history").insert({
-        caller_id: currentUserId,
-        callee_id: calleeId,
-        call_type: type,
-        status,
+  const saveCallHistory = useCallback(
+    async (targetId: string, profile: any, type: CallType, status: string, duration: number, isCaller: boolean) => {
+      if (!currentUserId || !targetId) return;
+
+      const direction = isCaller ? (status === "answered" ? "outgoing" : "missed") : (status === "answered" ? "incoming" : "missed");
+      const uname = profile?.username || "buzz_user";
+      const dname = profile?.display_name || uname;
+
+      // 1. Save in local device call log (powers the Connect tab)
+      recordCallLog({
+        userId: targetId,
+        username: uname,
+        displayName: dname,
+        callType: type,
+        direction,
         duration,
-        ended_at: new Date().toISOString(),
       });
-    } catch {}
-  }, [currentUserId]);
 
-  const cleanup = useCallback((saveHistory = true, status?: string) => {
-    stopSound();
-    const rId = remoteUserId || (window as any).__pendingOffer?.from;
-    const cType = callType;
-    const dur = callDuration;
-    
-    pcRef.current?.close();
-    pcRef.current = null;
-    localStreamRef.current?.getTracks().forEach((t) => t.stop());
-    localStreamRef.current = null;
-    remoteStreamRef.current = null;
-    clearInterval(durationIntervalRef.current);
-    clearTimeout(callingTimeoutRef.current);
+      // 2. Sync to cloud database
+      try {
+        await supabase.from("call_history").insert({
+          caller_id: isCaller ? currentUserId : targetId,
+          callee_id: isCaller ? targetId : currentUserId,
+          call_type: type,
+          status,
+          duration,
+          ended_at: new Date().toISOString(),
+        });
+      } catch {}
+    },
+    [currentUserId]
+  );
 
-    // Save call history
-    if (saveHistory && rId && currentUserId) {
-      const finalStatus = status || (dur > 0 ? "answered" : "missed");
-      saveCallHistory(rId, cType, finalStatus, dur);
-    }
+  const cleanup = useCallback(
+    (saveHistory = true, status?: string) => {
+      stopSound();
+      const rId = remoteUserId || (window as any).__pendingOffer?.from;
+      const rProf = remoteProfile || (window as any).__pendingProfile;
+      const cType = callType;
+      const dur = callDuration;
+      const isCaller = isInitiatorRef.current;
 
-    setCallDuration(0);
-    setCallState("idle");
-    setRemoteUserId(null);
-    setRemoteProfile(null);
-    setIsRemoteOnline(null);
-    currentCallIdRef.current = null;
-  }, [stopSound, remoteUserId, callType, callDuration, currentUserId, saveCallHistory]);
+      pcRef.current?.close();
+      pcRef.current = null;
+      localStreamRef.current?.getTracks().forEach((t) => t.stop());
+      localStreamRef.current = null;
+      remoteStreamRef.current = null;
+      clearInterval(durationIntervalRef.current);
+      clearTimeout(callingTimeoutRef.current);
+
+      if (saveHistory && rId && currentUserId) {
+        const finalStatus = status || (dur > 0 ? "answered" : "missed");
+        saveCallHistory(rId, rProf, cType, finalStatus, dur, isCaller);
+      }
+
+      setCallDuration(0);
+      setCallState("idle");
+      setRemoteUserId(null);
+      setRemoteProfile(null);
+      setIsRemoteOnline(null);
+      isInitiatorRef.current = false;
+      delete (window as any).__pendingOffer;
+      delete (window as any).__pendingProfile;
+    },
+    [stopSound, remoteUserId, remoteProfile, callType, callDuration, currentUserId, saveCallHistory]
+  );
 
   const requestPermission = useCallback(async (type: CallType): Promise<boolean> => {
     try {
@@ -79,13 +105,14 @@ export function useWebRTC(currentUserId: string | undefined) {
         audio: true,
         video: type === "video",
       });
-      // Permission granted, stop tracks immediately (we'll re-acquire later)
       stream.getTracks().forEach((t) => t.stop());
       return true;
     } catch {
-      toast.error(type === "video" 
-        ? "Camera aur microphone ki permission deni hogi call ke liye" 
-        : "Microphone ki permission deni hogi call ke liye");
+      toast.error(
+        type === "video"
+          ? "Camera aur microphone ki permission deni hogi"
+          : "Microphone ki permission deni hogi"
+      );
       return false;
     }
   }, []);
@@ -105,102 +132,117 @@ export function useWebRTC(currentUserId: string | undefined) {
     }
   }, []);
 
-  const createPC = useCallback((remoteId: string) => {
-    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
-    pcRef.current = pc;
+  const createPC = useCallback(
+    (remoteId: string) => {
+      const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+      pcRef.current = pc;
 
-    pc.onicecandidate = async (e) => {
-      if (e.candidate && currentUserId) {
-        await supabase.channel("call-signaling").send({
-          type: "broadcast",
-          event: "ice-candidate",
-          payload: { from: currentUserId, to: remoteId, candidate: e.candidate },
-        });
-      }
-    };
+      pc.onicecandidate = async (e) => {
+        if (e.candidate && currentUserId) {
+          await supabase.channel("call-signaling").send({
+            type: "broadcast",
+            event: "ice-candidate",
+            payload: { from: currentUserId, to: remoteId, candidate: e.candidate },
+          });
+        }
+      };
 
-    pc.ontrack = (e) => {
-      remoteStreamRef.current = e.streams[0];
-      if (remoteVideoRef.current) remoteVideoRef.current.srcObject = e.streams[0];
-    };
+      pc.ontrack = (e) => {
+        remoteStreamRef.current = e.streams[0];
+        if (remoteVideoRef.current) remoteVideoRef.current.srcObject = e.streams[0];
+      };
 
-    pc.onconnectionstatechange = () => {
-      if (pc.connectionState === "connected") {
-        stopSound();
-        setCallState("connected");
-        durationIntervalRef.current = setInterval(() => setCallDuration((d) => d + 1), 1000);
-      } else if (pc.connectionState === "disconnected" || pc.connectionState === "failed") {
-        cleanup();
-      }
-    };
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === "connected") {
+          stopSound();
+          setCallState("connected");
+          durationIntervalRef.current = setInterval(() => setCallDuration((d) => d + 1), 1000);
+        } else if (pc.connectionState === "disconnected" || pc.connectionState === "failed") {
+          cleanup();
+        }
+      };
 
-    return pc;
-  }, [currentUserId, cleanup, stopSound]);
+      return pc;
+    },
+    [currentUserId, cleanup, stopSound]
+  );
 
-  const startCall = useCallback(async (targetUserId: string, type: CallType) => {
-    if (!currentUserId) return;
+  const startCall = useCallback(
+    async (targetUserId: string, type: CallType) => {
+      if (!currentUserId) return;
 
-    // Ask permission first
-    const hasPermission = await requestPermission(type);
-    if (!hasPermission) return;
+      const hasPermission = await requestPermission(type);
+      if (!hasPermission) return;
 
-    setCallType(type);
-    setRemoteUserId(targetUserId);
-    setCallState("calling");
+      isInitiatorRef.current = true;
+      setCallType(type);
+      setRemoteUserId(targetUserId);
+      setCallState("calling");
+      setIsRemoteOnline(false);
 
-    // Show "Calling…" until the other device confirms it received the call → "Ringing…"
-    setIsRemoteOnline(false);
-    const { data: profile } = await supabase.from("profiles").select("*").eq("user_id", targetUserId).single();
-    if (profile) setRemoteProfile(profile);
+      // Play soft marimba dial tone immediately while ringing
+      void playDialTone();
 
-    const stream = await getMedia(type);
-    if (!stream) { cleanup(); return; }
+      const { data: profile } = await supabase.from("profiles").select("*").eq("user_id", targetUserId).single();
+      if (profile) setRemoteProfile(profile);
 
-    const pc = createPC(targetUserId);
-    stream.getTracks().forEach((t) => pc.addTrack(t, stream));
+      const stream = await getMedia(type);
+      if (!stream) { cleanup(); return; }
 
-    const offer = await pc.createOffer();
-    await pc.setLocalDescription(offer);
+      const pc = createPC(targetUserId);
+      stream.getTracks().forEach((t) => pc.addTrack(t, stream));
 
-    await supabase.channel("call-signaling").send({
-      type: "broadcast",
-      event: "call-offer",
-      payload: { from: currentUserId, to: targetUserId, offer, callType: type },
-    });
-    notifyPush(targetUserId, "call", { callType: type });
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
 
-    // Auto-end call after 45 seconds if no answer
-    callingTimeoutRef.current = setTimeout(() => {
-      if (pcRef.current?.connectionState !== "connected") {
-        toast.info("No answer");
-        cleanup();
-      }
-    }, 45000);
-  }, [currentUserId, getMedia, createPC, cleanup, requestPermission, playDialTone]);
+      const channel = supabase.channel("call-signaling");
+      await channel.send({
+        type: "broadcast",
+        event: "call-offer",
+        payload: { from: currentUserId, to: targetUserId, offer, callType: type },
+      });
 
-  const answerCall = useCallback(async (fromUserId: string, offer: RTCSessionDescriptionInit, type: CallType) => {
-    if (!currentUserId) return;
-    stopSound();
-    setCallType(type);
-    setRemoteUserId(fromUserId);
-    setCallState("connected");
+      notifyPush(targetUserId, "call", { callType: type });
 
-    const stream = await getMedia(type);
-    if (!stream) { cleanup(); return; }
+      // Auto-end after 45s if no answer
+      callingTimeoutRef.current = setTimeout(() => {
+        if (pcRef.current?.connectionState !== "connected") {
+          toast.info("No answer");
+          cleanup(true, "missed");
+        }
+      }, 45000);
+    },
+    [currentUserId, getMedia, createPC, cleanup, requestPermission, playDialTone]
+  );
 
-    const pc = createPC(fromUserId);
-    stream.getTracks().forEach((t) => pc.addTrack(t, stream));
+  const answerCall = useCallback(
+    async (fromUserId: string, offer: RTCSessionDescriptionInit, type: CallType) => {
+      if (!currentUserId) return;
+      stopSound();
+      isInitiatorRef.current = false;
+      setCallType(type);
+      setRemoteUserId(fromUserId);
+      setCallState("connected");
 
-    await pc.setRemoteDescription(offer);
-    const answer = await pc.createAnswer();
-    await pc.setLocalDescription(answer);
+      const stream = await getMedia(type);
+      if (!stream) { cleanup(); return; }
 
-    await supabase.channel("call-signaling").send({
-      type: "broadcast",
-      event: "call-answer",
-      payload: { from: currentUserId, to: fromUserId, answer },
-    });
-  }, [currentUserId, getMedia, createPC, cleanup, stopSound]);
+      const pc = createPC(fromUserId);
+      stream.getTracks().forEach((t) => pc.addTrack(t, stream));
+
+      await pc.setRemoteDescription(offer);
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+
+      const channel = supabase.channel("call-signaling");
+      await channel.send({
+        type: "broadcast",
+        event: "call-answer",
+        payload: { from: currentUserId, to: fromUserId, answer },
+      });
+    },
+    [currentUserId, getMedia, createPC, cleanup, stopSound]
+  );
 
   const endCall = useCallback(() => {
     if (remoteUserId && currentUserId) {
@@ -223,7 +265,7 @@ export function useWebRTC(currentUserId: string | undefined) {
     if (videoTrack) videoTrack.enabled = !videoTrack.enabled;
   }, []);
 
-  // Listen for incoming calls
+  // Persistent Signaling Channel (doesn't disconnect on callState change)
   useEffect(() => {
     if (!currentUserId) return;
 
@@ -231,15 +273,16 @@ export function useWebRTC(currentUserId: string | undefined) {
       .channel("call-signaling")
       .on("broadcast", { event: "call-offer" }, async (payload) => {
         const data = payload.payload;
-        if (data?.to === currentUserId && callState === "idle") {
+        if (data?.to === currentUserId && pcRef.current === null) {
           const { data: profile } = await supabase.from("profiles").select("*").eq("user_id", data.from).single();
           setRemoteProfile(profile);
           setRemoteUserId(data.from);
           setCallType(data.callType || "voice");
           setCallState("ringing");
-          playRingtone(); // Play ringtone for incoming call
+          void playRingtone();
           (window as any).__pendingOffer = { from: data.from, offer: data.offer, type: data.callType };
-          // Tell caller this device is reachable → caller shows "Ringing"
+          (window as any).__pendingProfile = profile;
+          
           channel.send({ type: "broadcast", event: "call-ringing", payload: { from: currentUserId, to: data.from } });
         }
       })
@@ -247,13 +290,12 @@ export function useWebRTC(currentUserId: string | undefined) {
         const data = payload.payload;
         if (data?.to === currentUserId && pcRef.current && pcRef.current.connectionState !== "connected") {
           setIsRemoteOnline(true);
-          playDialTone();
         }
       })
       .on("broadcast", { event: "call-answer" }, async (payload) => {
         const data = payload.payload;
         if (data?.to === currentUserId && pcRef.current) {
-          stopSound(); // Stop dial tone when answered
+          stopSound();
           await pcRef.current.setRemoteDescription(data.answer);
         }
       })
@@ -274,8 +316,10 @@ export function useWebRTC(currentUserId: string | undefined) {
       })
       .subscribe();
 
-    return () => { supabase.removeChannel(channel); };
-  }, [currentUserId, callState, cleanup, playRingtone, stopSound]);
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [currentUserId, cleanup, playRingtone, stopSound]);
 
   const acceptCall = useCallback(async () => {
     stopSound();
@@ -299,10 +343,20 @@ export function useWebRTC(currentUserId: string | undefined) {
   }, [remoteUserId, currentUserId, cleanup, stopSound]);
 
   return {
-    callState, callType, remoteUserId, remoteProfile, callDuration,
-    localVideoRef, remoteVideoRef, isRemoteOnline,
-    startCall, endCall, acceptCall, rejectCall,
-    toggleMute, toggleVideo,
+    callState,
+    callType,
+    remoteUserId,
+    remoteProfile,
+    callDuration,
+    localVideoRef,
+    remoteVideoRef,
+    isRemoteOnline,
+    startCall,
+    endCall,
+    acceptCall,
+    rejectCall,
+    toggleMute,
+    toggleVideo,
   };
 }
 
