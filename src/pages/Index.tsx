@@ -1,61 +1,64 @@
 import { syncPush, enablePush } from "@/lib/push";
+import { useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
+import { useWebRTC } from "@/hooks/useWebRTC";
+import { useGroupCall } from "@/hooks/useGroupCall";
+import ChatSidebar from "@/components/chat/ChatSidebar";
+import ChatWindow from "@/components/chat/ChatWindow";
+import CallScreen from "@/components/chat/CallScreen";
+import GroupCallScreen from "@/components/chat/GroupCallScreen";
+import SectionPanel from "@/components/chat/SectionPanel";
+import NavIconBar from "@/components/chat/NavIconBar";
+import AuthPage from "./AuthPage";
+import NewFeatureSpotlight from "@/components/chat/NewFeatureSpotlight";
 import { runAutoCleanup } from "@/lib/autoCleanup";
 import { listenForRemoteLogout } from "@/lib/buzzConnect";
 import { toast } from "sonner";
-import { useState, useCallback, useEffect } from "react";
-import { useLocation } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
-import NavIconBar, { type NavSection } from "@/components/chat/NavIconBar";
-import ChatSidebar from "@/components/chat/ChatSidebar";
-import ChatWindow from "@/components/chat/ChatWindow";
-import EmptyChat from "@/components/chat/EmptyChat";
-import SectionPanel from "@/components/chat/SectionPanel";
-import MobileBottomNav from "@/components/chat/MobileBottomNav";
-import GroupSidebar from "@/components/chat/GroupSidebar";
-import GroupChatWindow from "@/components/chat/GroupChatWindow";
-import CallScreen from "@/components/chat/CallScreen";
-import GroupCallScreen from "@/components/chat/GroupCallScreen";
-import BuzzLanding from "@/pages/BuzzLanding";
-import { useRealtimeMessages } from "@/hooks/useRealtimeMessages";
-import { useMoments } from "@/hooks/useMoments";
-import { useGroups } from "@/hooks/useGroups";
-import { useWebRTC } from "@/hooks/useWebRTC";
-import { useGroupCall } from "@/hooks/useGroupCall";
-import type { Session } from "@supabase/supabase-js";
-import { ChatThemeProvider } from "@/components/chat/ChatThemeProvider";
-import NewFeatureSpotlight from "@/components/chat/NewFeatureSpotlight";
-import BuzzLogoAnimation from "@/components/chat/BuzzLogoAnimation";
+import { Bell, X } from "lucide-react";
 
-const Index = () => {
-  const location = useLocation();
-  const [session, setSession] = useState<Session | null>(null);
+export default function Index() {
+  const [session, setSession] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [activeChatId, setActiveChatId] = useState<string | null>(null);
-  const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
-  const [activeSection, setActiveSection] = useState<NavSection>("streams");
-  const [showGroups, setShowGroups] = useState(false);
-  const [username, setUsername] = useState<string>("");
+  const [activeTab, setActiveTab] = useState("chats");
+  const [activeChat, setActiveChat] = useState<{ id: string; name: string; avatar?: string } | null>(null);
+  const [activeGroup, setActiveGroup] = useState<{ id: string; name: string; avatar_url?: string } | null>(null);
+  const [username, setUsername] = useState("");
   const [showPushPrompt, setShowPushPrompt] = useState(false);
+  const navigate = useNavigate();
 
   const currentUserId = session?.user?.id;
-  const { threads, profiles, sendMessage, deleteMessage, editMessage, markAsRead, sendTyping, typingUsers, clearChat, deleteChat } = useRealtimeMessages(currentUserId);
-  const { moments, postMoment, deleteMoment, recordView } = useMoments(currentUserId);
-  const { groups, createGroup, fetchGroupMessages, sendGroupMessage, deleteGroupMessage, fetchGroupMembers, addMember, removeMember, deleteGroup, refetch: refetchGroups } = useGroups(currentUserId);
-  const { callState, callType, remoteProfile, callDuration, localVideoRef, remoteVideoRef, isRemoteOnline, startCall, endCall, acceptCall, rejectCall, toggleMute, toggleVideo } = useWebRTC(currentUserId);
+
+  const webrtc = useWebRTC(currentUserId);
   const groupCall = useGroupCall(currentUserId);
 
-  const handleStartGroupCall = useCallback(async (groupId: string, gName: string, type: "voice" | "video") => {
-    const members = await fetchGroupMembers(groupId);
-    const memberIds = members.map((m) => m.user_id).filter((id) => id !== currentUserId);
-    groupCall.startGroupCall(groupId, gName, memberIds, type);
-  }, [groupCall, fetchGroupMembers, currentUserId]);
+  const handleStartCall = useCallback(
+    (targetUserId: string, type: "voice" | "video") => {
+      webrtc.startCall(targetUserId, type);
+    },
+    [webrtc]
+  );
 
+  const fetchGroupMembers = useCallback(async (groupId: string): Promise<string[]> => {
+    const { data } = await supabase
+      .from("group_members")
+      .select("user_id")
+      .eq("group_id", groupId);
+    return (data || []).map((m: any) => m.user_id);
+  }, []);
+
+  const handleStartGroupCall = useCallback(async (groupId: string, gName: string, type: "voice" | "video") => {
+    const memberIds = await fetchGroupMembers(groupId);
+    groupCall.startGroupCall(groupId, gName, memberIds, type);
+  }, [groupCall, fetchGroupMembers]);
+
+  // Sync Push & Auto Cleanup on user login
   useEffect(() => {
     if (currentUserId) {
       syncPush(currentUserId);
       runAutoCleanup(currentUserId);
 
-      // Agar user ne abhi tak notification permission decide nahi ki hai, toh WhatsApp Web jaisa prompt banner dikhayein
+      // Agar user ne notification permission abhi decide nahi ki hai
       if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "default") {
         setShowPushPrompt(true);
       }
@@ -65,9 +68,9 @@ const Index = () => {
   const handleEnablePushNotification = async () => {
     if (!currentUserId) return;
     
-    // Agar Chrome me pehle se blocked hai
+    // Agar Chrome me pehle se blocked hai toh helpful guide dikhayein
     if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "denied") {
-      toast.error("Notifications Chrome me blocked hain. URL ke paas 🔒 lock icon par tap karke Permissions ➔ Allow karein.", {
+      toast.error("Notifications Chrome me blocked hain. URL ke paas 🔒 lock icon par tap karke Permissions ➔ Allow karein, phir page reload karein.", {
         duration: 7000,
       });
       return;
@@ -78,11 +81,11 @@ const Index = () => {
       setShowPushPrompt(false);
       toast.success("Notifications enabled! 🔔 Never miss messages or calls.");
     } else {
-      toast.error("Notification permission nahi mili. Settings me jaakar allow karein.");
+      toast.error("Notification permission nahi mili. URL ke paas 🔒 lock icon se allow karein.");
     }
   };
 
-  // Remote Logout Listener: Phone se disconnect hote hi ye computer instant log out ho jayega
+  // Remote Logout Listener
   useEffect(() => {
     if (!username) return;
 
@@ -120,257 +123,154 @@ const Index = () => {
     return () => subscription.unsubscribe();
   }, []);
 
-  useEffect(() => {
-    if (activeChatId) markAsRead(activeChatId);
-  }, [activeChatId, markAsRead]);
-
-  const isStreamsSection = activeSection === "streams";
-  const [extraProfile, setExtraProfile] = useState<import("@/hooks/useRealtimeMessages").DbProfile | null>(null);
-  useEffect(() => {
-    if (!activeChatId || profiles.some((p) => p.user_id === activeChatId) || extraProfile?.user_id === activeChatId) return;
-    supabase.from("profiles").select("*").eq("user_id", activeChatId).maybeSingle().then(({ data }) => { if (data) setExtraProfile(data); });
-  }, [activeChatId, profiles, extraProfile?.user_id]);
-
-  // Build virtual thread for new chats
-  const activeThread = (() => {
-    const existing = threads.find((t) => t.id === activeChatId);
-    if (existing) return existing;
-    if (!activeChatId || !isStreamsSection || showGroups) return null;
-    const profile = profiles.find((p) => p.user_id === activeChatId) || (extraProfile?.user_id === activeChatId ? extraProfile : undefined);
-    if (!profile) return null;
-    return { id: activeChatId, profile, messages: [], lastMessage: "", lastMessageTime: "", unreadCount: 0 } as import("@/hooks/useRealtimeMessages").ChatThread;
-  })();
-
-  const activeGroup = groups.find((g) => g.id === activeGroupId) || null;
-  const totalUnread = threads.reduce((sum, t) => sum + t.unreadCount, 0);
-  const isOtherTyping = activeChatId ? typingUsers.has(activeChatId) : false;
-
-  const handleSendMessage = useCallback((receiverId: string, text: string) => { sendMessage(receiverId, text); }, [sendMessage]);
-
-  const handleNavigate = useCallback((section: NavSection) => {
-    setActiveSection(section);
-    if (section !== "streams") { setActiveChatId(null); setShowGroups(false); setActiveGroupId(null); }
-  }, []);
-
-  const handleStartChat = useCallback((userId: string) => {
-    setActiveChatId(userId);
-    setActiveSection("streams");
-    setShowGroups(false);
-    setActiveGroupId(null);
-  }, []);
-
-  const handleToggleGroups = useCallback(() => {
-    setShowGroups((prev) => !prev);
-    setActiveChatId(null);
-    setActiveGroupId(null);
-    setActiveSection("streams");
-  }, []);
-
-  const handleSelectGroup = useCallback((groupId: string) => {
-    setActiveGroupId(groupId);
-    setActiveChatId(null);
-  }, []);
-
-  const handleStartCall = useCallback((userId: string, type: "voice" | "video") => {
-    startCall(userId, type);
-  }, [startCall]);
-
-  const handleCreateGroup = useCallback(async (name: string, description: string, memberIds: string[]) => {
-    await createGroup(name, description, memberIds);
-    refetchGroups();
-  }, [createGroup, refetchGroups]);
-
-  const handleDeleteGroup = useCallback(async (groupId: string) => {
-    await deleteGroup(groupId);
-    setActiveGroupId(null);
-  }, [deleteGroup]);
-
-  // Snappy Logo Animation on App Loading
   if (loading) {
     return (
-      <div className="flex h-screen w-full items-center justify-center bg-background">
-        <BuzzLogoAnimation size="lg" showAura={true} showTagline={true} />
+      <div className="flex h-screen items-center justify-center bg-background">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
       </div>
     );
   }
 
-  if (!session) return <BuzzLanding page={location.pathname} />;
-
-  const isMobileChatOpen = (!!activeChatId || !!activeGroupId) && isStreamsSection;
+  if (!session) {
+    return <AuthPage onAuth={() => {}} />;
+  }
 
   return (
-    <ChatThemeProvider key={session.user.id} userId={session.user.id}>
-      <NewFeatureSpotlight userId={session.user.id} />
-      <div className="flex h-dvh min-h-0 w-full min-w-0 overflow-hidden bg-background">
+    <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-background">
+      {/* PUSH NOTIFICATION OPT-IN BANNER */}
+      {showPushPrompt && (
+        <div className="relative z-50 flex items-center justify-between border-b border-amber-500/20 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent px-4 py-2.5 text-xs">
+          <div className="flex items-center gap-2">
+            <Bell className="h-4 w-4 text-amber-500 animate-pulse" />
+            <span className="font-medium text-foreground">
+              Naye messages aur calls ke alerts pane ke liye notifications turn on karein.
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleEnablePushNotification}
+              className="rounded-full bg-amber-500 px-3 py-1 font-bold text-black transition-all hover:bg-amber-400 active:scale-95"
+            >
+              Turn On
+            </button>
+            <button
+              onClick={() => setShowPushPrompt(false)}
+              className="text-muted-foreground hover:text-foreground"
+              aria-label="Dismiss"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
-        {/* Call screen overlay */}
-        {callState !== "idle" && (
-          <CallScreen
-            callState={callState}
-            callType={callType}
-            remoteProfile={remoteProfile}
-            callDuration={callDuration}
-            localVideoRef={localVideoRef as React.RefObject<HTMLVideoElement>}
-            remoteVideoRef={remoteVideoRef as React.RefObject<HTMLVideoElement>}
-            isRemoteOnline={isRemoteOnline}
-            onEndCall={endCall}
-            onAccept={acceptCall}
-            onReject={rejectCall}
-            onToggleMute={toggleMute}
-            onToggleVideo={toggleVideo}
+      {/* NEW FEATURE SPOTLIGHT */}
+      <NewFeatureSpotlight />
+
+      {/* WEBRTC CALL SCREENS */}
+      {webrtc.callState !== "idle" && (
+        <CallScreen
+          callState={webrtc.callState}
+          callType={webrtc.callType}
+          remoteProfile={webrtc.remoteProfile}
+          callDuration={webrtc.callDuration}
+          localVideoRef={webrtc.localVideoRef}
+          remoteVideoRef={webrtc.remoteVideoRef}
+          isRemoteOnline={webrtc.isRemoteOnline}
+          onEndCall={webrtc.endCall}
+          onAccept={webrtc.acceptCall}
+          onReject={webrtc.rejectCall}
+          onToggleMute={webrtc.toggleMute}
+          onToggleVideo={webrtc.toggleVideo}
+        />
+      )}
+
+      {groupCall.callState !== "idle" && (
+        <GroupCallScreen
+          callState={groupCall.callState}
+          callType={groupCall.callType}
+          groupName={groupCall.groupName}
+          participants={groupCall.participants}
+          callDuration={groupCall.callDuration}
+          onEndCall={groupCall.endGroupCall}
+          onToggleMute={groupCall.toggleMute}
+          onToggleVideo={groupCall.toggleVideo}
+        />
+      )}
+
+      {/* MAIN APP LAYOUT */}
+      <div className="flex flex-1 overflow-hidden">
+        {/* DESKTOP NAV ICON BAR */}
+        <NavIconBar
+          activeTab={activeTab}
+          onTabChange={(tab) => {
+            setActiveTab(tab);
+            if (tab === "discover") navigate("/discover");
+          }}
+          unreadCount={0}
+        />
+
+        {/* SECTION PANELS (Moments, Connect, Settings, etc.) */}
+        {activeTab !== "chats" ? (
+          <SectionPanel
+            activeTab={activeTab}
+            currentUserId={currentUserId}
+            username={username}
+            onSelectChat={(chat) => {
+              setActiveChat(chat);
+              setActiveGroup(null);
+              setActiveTab("chats");
+            }}
+            onStartCall={handleStartCall}
           />
-        )}
+        ) : (
+          /* CHATS VIEW */
+          <div className="flex flex-1 overflow-hidden">
+            <div
+              className={`w-full md:w-80 lg:w-96 border-r border-border ${
+                activeChat || activeGroup ? "hidden md:block" : "block"
+              }`}
+            >
+              <ChatSidebar
+                currentUserId={currentUserId}
+                activeChatId={activeChat?.id || activeGroup?.id}
+                onSelectChat={(chat) => {
+                  setActiveChat(chat);
+                  setActiveGroup(null);
+                }}
+                onSelectGroup={(group) => {
+                  setActiveGroup(group);
+                  setActiveChat(null);
+                }}
+                onStartCall={handleStartCall}
+              />
+            </div>
 
-        {/* Group call overlay */}
-        {groupCall.state === "connected" && (
-          <GroupCallScreen
-            groupName={groupCall.groupName}
-            callType={groupCall.callType}
-            duration={groupCall.duration}
-            participants={groupCall.participants}
-            localVideoRef={groupCall.localVideoRef as React.RefObject<HTMLVideoElement>}
-            onEnd={groupCall.endGroupCall}
-            onToggleMute={groupCall.toggleMute}
-            onToggleVideo={groupCall.toggleVideo}
-          />
-        )}
-
-        {/* Incoming group call invite */}
-        {groupCall.incomingInvite && groupCall.state === "idle" && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm animate-fade-in">
-            <div className="bg-card rounded-3xl p-8 max-w-sm w-full mx-4 text-center shadow-2xl">
-              <div className="flex h-20 w-20 mx-auto items-center justify-center rounded-full gradient-brand text-white text-3xl mb-4 animate-pulse">📞</div>
-              <h3 className="text-xl font-bold text-foreground mb-1">Group {groupCall.incomingInvite.type} call</h3>
-              <p className="text-sm text-muted-foreground mb-6">{groupCall.incomingInvite.groupName}</p>
-              <div className="flex gap-4 justify-center">
-                <button onClick={groupCall.rejectInvite} className="flex h-14 w-14 items-center justify-center rounded-full bg-red-500 text-white shadow-lg">✕</button>
-                <button onClick={groupCall.acceptInvite} className="flex h-14 w-14 items-center justify-center rounded-full bg-green-500 text-white shadow-lg animate-pulse">✓</button>
-              </div>
+            <div
+              className={`flex-1 ${
+                !activeChat && !activeGroup ? "hidden md:flex" : "flex"
+              }`}
+            >
+              <ChatWindow
+                currentUserId={currentUserId}
+                activeChat={activeChat}
+                activeGroup={activeGroup}
+                onBack={() => {
+                  setActiveChat(null);
+                  setActiveGroup(null);
+                }}
+                onStartCall={(type) => {
+                  if (activeChat) {
+                    handleStartCall(activeChat.id, type);
+                  } else if (activeGroup) {
+                    handleStartGroupCall(activeGroup.id, activeGroup.name, type);
+                  }
+                }}
+              />
             </div>
           </div>
         )}
-
-        {/* Desktop sidebar nav */}
-        <div className="hidden lg:flex">
-          <NavIconBar active={activeSection} onNavigate={handleNavigate} />
-        </div>
-
-        {/* Left panel */}
-        <div className={`h-full w-full min-w-0 flex-shrink-0 border-r border-border lg:w-[380px] ${isMobileChatOpen ? "hidden lg:block" : "block"}`}>
-          {/* WhatsApp Web Style Turn On Notification Banner */}
-          {showPushPrompt && (
-            <div className="bg-gradient-to-r from-[#FFF6E9] via-white to-[#E9F8EC] p-3 border-b-2 border-[#0a0a0a] flex items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="text-base flex-shrink-0">🔔</span>
-                <p className="font-black text-[#0a0a0a] truncate">
-                  Get notified of new messages & calls
-                </p>
-              </div>
-              <div className="flex items-center gap-1 flex-shrink-0">
-                <button
-                  onClick={handleEnablePushNotification}
-                  className="bz-btn bz-btn-yellow px-2.5 py-1 text-[10px] font-black uppercase rounded shadow-sm"
-                >
-                  Turn On
-                </button>
-                <button
-                  onClick={() => setShowPushPrompt(false)}
-                  className="p-1 text-neutral-500 hover:text-black font-bold"
-                  aria-label="Close notification banner"
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
-          )}
-
-          {isStreamsSection ? (
-            showGroups ? (
-              <GroupSidebar
-                groups={groups}
-                activeGroupId={activeGroupId}
-                onSelectGroup={handleSelectGroup}
-                onCreateGroup={handleCreateGroup}
-                onBack={() => setShowGroups(false)}
-              />
-            ) : (
-              <ChatSidebar
-                threads={threads}
-                profiles={profiles}
-                activeChatId={activeChatId}
-                onSelectChat={setActiveChatId}
-                onStartChat={handleStartChat}
-                username={username}
-                onNavigate={handleNavigate}
-                onToggleGroups={handleToggleGroups}
-                onClearChat={clearChat}
-                onDeleteChat={deleteChat}
-              />
-            )
-          ) : (
-            <SectionPanel
-              section={activeSection}
-              onBack={() => setActiveSection("streams")}
-              username={username}
-              currentUserId={currentUserId}
-              onStartChat={handleStartChat}
-              moments={moments}
-              onPostMoment={postMoment}
-              onDeleteMoment={deleteMoment}
-              onRecordView={recordView}
-              groups={groups}
-              onCreateGroup={handleCreateGroup}
-              onSelectGroup={handleSelectGroup}
-              onStartCall={handleStartCall}
-            />
-          )}
-        </div>
-
-        {/* Right panel */}
-        <div className={`h-full min-w-0 flex-1 ${isMobileChatOpen ? "block" : "hidden lg:block"}`}>
-          {isStreamsSection && activeGroupId && activeGroup ? (
-            <GroupChatWindow
-              group={activeGroup}
-              currentUserId={session.user.id}
-              profiles={profiles}
-              onSendMessage={sendGroupMessage}
-              fetchMessages={fetchGroupMessages}
-              fetchMembers={fetchGroupMembers}
-              onAddMember={addMember}
-              onRemoveMember={removeMember}
-              onDeleteGroup={handleDeleteGroup}
-              onStartCall={handleStartCall}
-              onStartGroupCall={(type) => handleStartGroupCall(activeGroup.id, activeGroup.name, type)}
-              onBack={() => setActiveGroupId(null)}
-              onDeleteMessage={deleteGroupMessage}
-            />
-          ) : isStreamsSection && activeThread ? (
-            <ChatWindow
-              thread={activeThread}
-              currentUserId={session.user.id}
-              onSendMessage={handleSendMessage}
-              profiles={profiles}
-              onDeleteMessage={deleteMessage}
-              onEditMessage={editMessage}
-              onTyping={sendTyping}
-              isOtherTyping={isOtherTyping}
-              onBack={() => setActiveChatId(null)}
-              onStartCall={handleStartCall}
-              onClearChat={clearChat}
-              onDeleteChat={deleteChat}
-            />
-          ) : (
-            <EmptyChat />
-          )}
-        </div>
-
-        {/* Mobile bottom nav */}
-        {!isMobileChatOpen && (
-          <MobileBottomNav active={activeSection} onNavigate={handleNavigate} unreadCount={totalUnread} />
-        )}
       </div>
-    </ChatThemeProvider>
+    </div>
   );
-};
-
-export default Index;
+}
