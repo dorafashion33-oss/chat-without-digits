@@ -63,14 +63,15 @@ const CallScreen = ({
     .toUpperCase()
     .slice(0, 2);
 
-  const status =
-    callState === "calling"
-      ? isRemoteOnline
-        ? "Ringing…"
-        : "Calling…"
-      : callState === "ringing"
-      ? `Incoming ${callType} call`
-      : formatDuration(callDuration);
+  // WhatsApp-like Status: Calling... -> Ringing... -> Duration
+  let status = "Calling…";
+  if (callState === "calling") {
+    status = isRemoteOnline === true ? "Ringing…" : "Calling…";
+  } else if (callState === "ringing") {
+    status = `Incoming ${callType} call`;
+  } else if (callState === "connected") {
+    status = formatDuration(callDuration);
+  }
 
   const isVideoCall = callType === "video";
 
@@ -212,8 +213,10 @@ const CallScreen = ({
           <p className="mt-2 text-sm sm:text-base font-mono font-bold text-[#FF9933] tracking-wide">
             {status}
           </p>
-          {callState === "calling" && !isRemoteOnline && (
-            <p className="mt-1.5 text-xs text-white/70 font-medium">Their phone may be offline</p>
+          {callState === "calling" && isRemoteOnline === false && (
+            <p className="mt-1.5 text-xs text-amber-300/90 font-medium animate-pulse">
+              Their phone may be offline or unreachable
+            </p>
           )}
         </div>
       )}
