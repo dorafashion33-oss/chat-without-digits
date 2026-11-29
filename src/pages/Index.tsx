@@ -64,12 +64,21 @@ const Index = () => {
 
   const handleEnablePushNotification = async () => {
     if (!currentUserId) return;
+    
+    // Agar Chrome me pehle se blocked hai
+    if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "denied") {
+      toast.error("Notifications Chrome me blocked hain. URL ke paas 🔒 lock icon par tap karke Permissions ➔ Allow karein.", {
+        duration: 7000,
+      });
+      return;
+    }
+
     const ok = await enablePush(currentUserId);
     if (ok) {
       setShowPushPrompt(false);
       toast.success("Notifications enabled! 🔔 Never miss messages or calls.");
     } else {
-      toast.error("Notification permission was not granted.");
+      toast.error("Notification permission nahi mili. Settings me jaakar allow karein.");
     }
   };
 
