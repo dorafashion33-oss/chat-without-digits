@@ -21,6 +21,16 @@ export function useWebRTC(currentUserId: string | undefined) {
   const [callDuration, setCallDuration] = useState(0);
   const [isRemoteOnline, setIsRemoteOnline] = useState<boolean | null>(null);
 
+  // Persistent refs to avoid stale closures in timeouts and cleanup
+  const currentUserIdRef = useRef(currentUserId);
+  currentUserIdRef.current = currentUserId;
+
+  const remoteUserIdRef = useRef<string | null>(null);
+  const remoteProfileRef = useRef<any>(null);
+  const callTypeRef = useRef<CallType>("voice");
+  const callDurationRef = useRef(0);
+  const isInitiatorRef = useRef(false);
+
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
   const remoteStreamRef = useRef<MediaStream | null>(null);
@@ -28,19 +38,22 @@ export function useWebRTC(currentUserId: string | undefined) {
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
   const durationIntervalRef = useRef<ReturnType<typeof setInterval>>();
   const callingTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
-  const isInitiatorRef = useRef(false);
+  const offlineWarningTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
 
   const { playRingtone, playDialTone, stopSound } = useCallSounds();
 
-  const saveCallHistory = useCallback(
+  const saveCallRecord = useCallback(
     async (targetId: string, profile: any, type: CallType, status: string, duration: number, isCaller: boolean) => {
-      if (!currentUserId || !targetId) return;
+      const myId = currentUserIdRef.current;
+      if (!myId || !targetId) return;
 
-      const direction = isCaller ? (status === "answered" ? "outgoing" : "missed") : (status === "answered" ? "incoming" : "missed");
+      const direction = isCaller
+        ? (status === "answered" ? "outgoing" : "missed")
+        : (status === "answered" ? "incoming" : "missed");
       const uname = profile?.username || "buzz_user";
       const dname = profile?.display_name || uname;
 
-      // 1. Save in local device call log (powers the Connect tab)
+      // 1. Save in local device call log (Connect Tab)
       recordCallLog({
         userId: targetId,
         username: uname,
@@ -50,28 +63,31 @@ export function useWebRTC(currentUserId: string | undefined) {
         duration,
       });
 
-      // 2. Sync to cloud database
+      // 2. Cloud DB backup (allowed for caller via RLS)
       try {
-        await supabase.from("call_history").insert({
-          caller_id: isCaller ? currentUserId : targetId,
-          callee_id: isCaller ? targetId : currentUserId,
-          call_type: type,
-          status,
-          duration,
-          ended_at: new Date().toISOString(),
-        });
+        if (isCaller) {
+          await supabase.from("call_history").insert({
+            caller_id: myId,
+            callee_id: targetId,
+            call_type: type,
+            status,
+            duration,
+            ended_at: new Date().toISOString(),
+          });
+        }
       } catch {}
     },
-    [currentUserId]
+    []
   );
 
   const cleanup = useCallback(
     (saveHistory = true, status?: string) => {
       stopSound();
-      const rId = remoteUserId || (window as any).__pendingOffer?.from;
-      const rProf = remoteProfile || (window as any).__pendingProfile;
-      const cType = callType;
-      const dur = callDuration;
+
+      const rId = remoteUserIdRef.current || (window as any).__pendingOffer?.from;
+      const rProf = remoteProfileRef.current || (window as any).__pendingProfile;
+      const cType = callTypeRef.current;
+      const dur = callDurationRef.current;
       const isCaller = isInitiatorRef.current;
 
       pcRef.current?.close();
@@ -81,22 +97,27 @@ export function useWebRTC(currentUserId: string | undefined) {
       remoteStreamRef.current = null;
       clearInterval(durationIntervalRef.current);
       clearTimeout(callingTimeoutRef.current);
+      clearTimeout(offlineWarningTimeoutRef.current);
 
-      if (saveHistory && rId && currentUserId) {
+      if (saveHistory && rId) {
         const finalStatus = status || (dur > 0 ? "answered" : "missed");
-        saveCallHistory(rId, rProf, cType, finalStatus, dur, isCaller);
+        saveCallRecord(rId, rProf, cType, finalStatus, dur, isCaller);
       }
+
+      callDurationRef.current = 0;
+      remoteUserIdRef.current = null;
+      remoteProfileRef.current = null;
+      isInitiatorRef.current = false;
+      delete (window as any).__pendingOffer;
+      delete (window as any).__pendingProfile;
 
       setCallDuration(0);
       setCallState("idle");
       setRemoteUserId(null);
       setRemoteProfile(null);
       setIsRemoteOnline(null);
-      isInitiatorRef.current = false;
-      delete (window as any).__pendingOffer;
-      delete (window as any).__pendingProfile;
     },
-    [stopSound, remoteUserId, remoteProfile, callType, callDuration, currentUserId, saveCallHistory]
+    [stopSound, saveCallRecord]
   );
 
   const requestPermission = useCallback(async (type: CallType): Promise<boolean> => {
@@ -132,17 +153,29 @@ export function useWebRTC(currentUserId: string | undefined) {
     }
   }, []);
 
+  const sendDirectSignal = useCallback((targetUserId: string, event: string, payload: any) => {
+    const channel = supabase.channel(`buzz-call:${targetUserId}`);
+    channel.subscribe((status) => {
+      if (status === "SUBSCRIBED") {
+        channel.send({
+          type: "broadcast",
+          event,
+          payload,
+        });
+      }
+    });
+  }, []);
+
   const createPC = useCallback(
     (remoteId: string) => {
       const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
       pcRef.current = pc;
 
-      pc.onicecandidate = async (e) => {
-        if (e.candidate && currentUserId) {
-          await supabase.channel("call-signaling").send({
-            type: "broadcast",
-            event: "ice-candidate",
-            payload: { from: currentUserId, to: remoteId, candidate: e.candidate },
+      pc.onicecandidate = (e) => {
+        if (e.candidate && currentUserIdRef.current) {
+          sendDirectSignal(remoteId, "ice-candidate", {
+            from: currentUserIdRef.current,
+            candidate: e.candidate,
           });
         }
       };
@@ -155,8 +188,13 @@ export function useWebRTC(currentUserId: string | undefined) {
       pc.onconnectionstatechange = () => {
         if (pc.connectionState === "connected") {
           stopSound();
+          clearTimeout(offlineWarningTimeoutRef.current);
           setCallState("connected");
-          durationIntervalRef.current = setInterval(() => setCallDuration((d) => d + 1), 1000);
+          setIsRemoteOnline(true);
+          durationIntervalRef.current = setInterval(() => {
+            callDurationRef.current += 1;
+            setCallDuration(callDurationRef.current);
+          }, 1000);
         } else if (pc.connectionState === "disconnected" || pc.connectionState === "failed") {
           cleanup();
         }
@@ -164,27 +202,33 @@ export function useWebRTC(currentUserId: string | undefined) {
 
       return pc;
     },
-    [currentUserId, cleanup, stopSound]
+    [sendDirectSignal, stopSound, cleanup]
   );
 
   const startCall = useCallback(
     async (targetUserId: string, type: CallType) => {
-      if (!currentUserId) return;
+      const myId = currentUserIdRef.current;
+      if (!myId) return;
 
       const hasPermission = await requestPermission(type);
       if (!hasPermission) return;
 
       isInitiatorRef.current = true;
+      callTypeRef.current = type;
+      remoteUserIdRef.current = targetUserId;
       setCallType(type);
       setRemoteUserId(targetUserId);
       setCallState("calling");
-      setIsRemoteOnline(false);
+      setIsRemoteOnline(null); // Shows "Calling…" first
 
-      // Play soft marimba dial tone immediately while ringing
+      // Play soft marimba dial tone immediately
       void playDialTone();
 
       const { data: profile } = await supabase.from("profiles").select("*").eq("user_id", targetUserId).single();
-      if (profile) setRemoteProfile(profile);
+      if (profile) {
+        remoteProfileRef.current = profile;
+        setRemoteProfile(profile);
+      }
 
       const stream = await getMedia(type);
       if (!stream) { cleanup(); return; }
@@ -195,16 +239,25 @@ export function useWebRTC(currentUserId: string | undefined) {
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
 
-      const channel = supabase.channel("call-signaling");
-      await channel.send({
-        type: "broadcast",
-        event: "call-offer",
-        payload: { from: currentUserId, to: targetUserId, offer, callType: type },
+      // Send offer to callee's direct inbox channel
+      sendDirectSignal(targetUserId, "call-offer", {
+        from: myId,
+        to: targetUserId,
+        offer,
+        callType: type,
       });
 
+      // Background push notification
       notifyPush(targetUserId, "call", { callType: type });
 
-      // Auto-end after 45s if no answer
+      // After 15s if no ACK from receiver, show "phone may be offline"
+      offlineWarningTimeoutRef.current = setTimeout(() => {
+        if (callState === "calling") {
+          setIsRemoteOnline(false);
+        }
+      }, 15000);
+
+      // Auto-end after 45s if unanswered
       callingTimeoutRef.current = setTimeout(() => {
         if (pcRef.current?.connectionState !== "connected") {
           toast.info("No answer");
@@ -212,14 +265,18 @@ export function useWebRTC(currentUserId: string | undefined) {
         }
       }, 45000);
     },
-    [currentUserId, getMedia, createPC, cleanup, requestPermission, playDialTone]
+    [requestPermission, playDialTone, getMedia, createPC, sendDirectSignal, cleanup, callState]
   );
 
   const answerCall = useCallback(
     async (fromUserId: string, offer: RTCSessionDescriptionInit, type: CallType) => {
-      if (!currentUserId) return;
+      const myId = currentUserIdRef.current;
+      if (!myId) return;
+
       stopSound();
       isInitiatorRef.current = false;
+      callTypeRef.current = type;
+      remoteUserIdRef.current = fromUserId;
       setCallType(type);
       setRemoteUserId(fromUserId);
       setCallState("connected");
@@ -234,26 +291,22 @@ export function useWebRTC(currentUserId: string | undefined) {
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
 
-      const channel = supabase.channel("call-signaling");
-      await channel.send({
-        type: "broadcast",
-        event: "call-answer",
-        payload: { from: currentUserId, to: fromUserId, answer },
+      sendDirectSignal(fromUserId, "call-answer", {
+        from: myId,
+        answer,
       });
     },
-    [currentUserId, getMedia, createPC, cleanup, stopSound]
+    [stopSound, getMedia, createPC, sendDirectSignal, cleanup]
   );
 
   const endCall = useCallback(() => {
-    if (remoteUserId && currentUserId) {
-      supabase.channel("call-signaling").send({
-        type: "broadcast",
-        event: "call-end",
-        payload: { from: currentUserId, to: remoteUserId },
-      });
+    const myId = currentUserIdRef.current;
+    const rId = remoteUserIdRef.current;
+    if (myId && rId) {
+      sendDirectSignal(rId, "call-end", { from: myId });
     }
-    cleanup(true, callDuration > 0 ? "answered" : "missed");
-  }, [remoteUserId, currentUserId, cleanup, callDuration]);
+    cleanup(true, callDurationRef.current > 0 ? "answered" : "missed");
+  }, [sendDirectSignal, cleanup]);
 
   const toggleMute = useCallback(() => {
     const audioTrack = localStreamRef.current?.getAudioTracks()[0];
@@ -265,61 +318,63 @@ export function useWebRTC(currentUserId: string | undefined) {
     if (videoTrack) videoTrack.enabled = !videoTrack.enabled;
   }, []);
 
-  // Persistent Signaling Channel (doesn't disconnect on callState change)
+  // Persistent User Inbox Signaling Channel
   useEffect(() => {
     if (!currentUserId) return;
 
-    const channel = supabase
-      .channel("call-signaling")
+    const myChannel = supabase
+      .channel(`buzz-call:${currentUserId}`)
       .on("broadcast", { event: "call-offer" }, async (payload) => {
         const data = payload.payload;
-        if (data?.to === currentUserId && pcRef.current === null) {
+        if (pcRef.current === null) {
           const { data: profile } = await supabase.from("profiles").select("*").eq("user_id", data.from).single();
+          remoteProfileRef.current = profile;
+          remoteUserIdRef.current = data.from;
+          callTypeRef.current = data.callType || "voice";
+
           setRemoteProfile(profile);
           setRemoteUserId(data.from);
           setCallType(data.callType || "voice");
           setCallState("ringing");
           void playRingtone();
+
           (window as any).__pendingOffer = { from: data.from, offer: data.offer, type: data.callType };
           (window as any).__pendingProfile = profile;
-          
-          channel.send({ type: "broadcast", event: "call-ringing", payload: { from: currentUserId, to: data.from } });
+
+          // Send instant "call-ringing" ACK to caller so their screen says "Ringing…"
+          sendDirectSignal(data.from, "call-ringing", { from: currentUserId });
         }
       })
-      .on("broadcast", { event: "call-ringing" }, (payload) => {
-        const data = payload.payload;
-        if (data?.to === currentUserId && pcRef.current && pcRef.current.connectionState !== "connected") {
-          setIsRemoteOnline(true);
-        }
+      .on("broadcast", { event: "call-ringing" }, () => {
+        // Callee phone received the call & is ringing
+        clearTimeout(offlineWarningTimeoutRef.current);
+        setIsRemoteOnline(true);
       })
       .on("broadcast", { event: "call-answer" }, async (payload) => {
         const data = payload.payload;
-        if (data?.to === currentUserId && pcRef.current) {
+        if (pcRef.current) {
           stopSound();
           await pcRef.current.setRemoteDescription(data.answer);
         }
       })
       .on("broadcast", { event: "ice-candidate" }, async (payload) => {
         const data = payload.payload;
-        if (data?.to === currentUserId && pcRef.current) {
+        if (pcRef.current) {
           try {
             await pcRef.current.addIceCandidate(data.candidate);
           } catch {}
         }
       })
-      .on("broadcast", { event: "call-end" }, (payload) => {
-        const data = payload.payload;
-        if (data?.to === currentUserId) {
-          cleanup();
-          toast.info("Call ended");
-        }
+      .on("broadcast", { event: "call-end" }, () => {
+        cleanup();
+        toast.info("Call ended");
       })
       .subscribe();
 
     return () => {
-      supabase.removeChannel(channel);
+      supabase.removeChannel(myChannel);
     };
-  }, [currentUserId, cleanup, playRingtone, stopSound]);
+  }, [currentUserId, playRingtone, sendDirectSignal, stopSound, cleanup]);
 
   const acceptCall = useCallback(async () => {
     stopSound();
@@ -332,15 +387,13 @@ export function useWebRTC(currentUserId: string | undefined) {
 
   const rejectCall = useCallback(() => {
     stopSound();
-    if (remoteUserId && currentUserId) {
-      supabase.channel("call-signaling").send({
-        type: "broadcast",
-        event: "call-end",
-        payload: { from: currentUserId, to: remoteUserId },
-      });
+    const myId = currentUserIdRef.current;
+    const rId = remoteUserIdRef.current || (window as any).__pendingOffer?.from;
+    if (myId && rId) {
+      sendDirectSignal(rId, "call-end", { from: myId });
     }
     cleanup(true, "rejected");
-  }, [remoteUserId, currentUserId, cleanup, stopSound]);
+  }, [stopSound, sendDirectSignal, cleanup]);
 
   return {
     callState,
