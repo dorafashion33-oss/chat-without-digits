@@ -2,11 +2,7 @@ import { useRef, useCallback, useEffect } from "react";
 
 /**
  * Buzz Signature Acoustic Marimba Note Synthesis
- * Replicates the physical acoustic properties of a rosewood marimba bar:
- * 1. Warm sine fundamental tone
- * 2. Harmonic 3.98x overtone with fast damping
- * 3. Soft mallet attack thump transient
- * 4. Exponential acoustic decay
+ * Replicates the physical acoustic properties of a rosewood marimba bar.
  */
 function playMarimbaBar(
   ctx: AudioContext,
@@ -24,7 +20,7 @@ function playMarimbaBar(
   oscFund.frequency.setValueAtTime(freq, time);
 
   gainFund.gain.setValueAtTime(0, time);
-  gainFund.gain.linearRampToValueAtTime(0.24, time + 0.005); // Fast mallet strike
+  gainFund.gain.linearRampToValueAtTime(0.24, time + 0.005);
   gainFund.gain.exponentialRampToValueAtTime(0.0001, time + duration);
 
   oscFund.connect(gainFund);
@@ -33,7 +29,7 @@ function playMarimbaBar(
   oscFund.stop(time + duration);
   oscs.push(oscFund);
 
-  // 2. Double-Octave Overtone (~3.98x freq — Marimba bar tuning characteristic)
+  // 2. Double-Octave Overtone (~3.98x freq)
   const oscOvertone = ctx.createOscillator();
   const gainOvertone = ctx.createGain();
   oscOvertone.type = "sine";
@@ -41,7 +37,7 @@ function playMarimbaBar(
 
   gainOvertone.gain.setValueAtTime(0, time);
   gainOvertone.gain.linearRampToValueAtTime(0.09, time + 0.003);
-  gainOvertone.gain.exponentialRampToValueAtTime(0.0001, time + 0.12); // Fast decay
+  gainOvertone.gain.exponentialRampToValueAtTime(0.0001, time + 0.12);
 
   oscOvertone.connect(gainOvertone);
   gainOvertone.connect(destinationNode);
@@ -49,7 +45,7 @@ function playMarimbaBar(
   oscOvertone.stop(time + 0.15);
   oscs.push(oscOvertone);
 
-  // 3. Mallet Attack Transient (Subtle acoustic mallet knock)
+  // 3. Mallet Attack Transient (Acoustic knock)
   const oscThump = ctx.createOscillator();
   const gainThump = ctx.createGain();
   oscThump.type = "triangle";
@@ -69,14 +65,12 @@ function playMarimbaBar(
 }
 
 // Buzz Signature Incoming Marimba Ringtone
-// Iconic 8-note uplifting melody (E Major):
-// E5 -> B5 -> C#6 -> E6 | G#6 -> F#6 -> D#6 -> E6
 function createRingtone(ctx: AudioContext): OscillatorNode[] {
   const master = ctx.createGain();
   const filter = ctx.createBiquadFilter();
 
   filter.type = "lowpass";
-  filter.frequency.value = 3600; // Warm natural filter
+  filter.frequency.value = 3600;
   filter.Q.value = 0.8;
 
   master.gain.value = 0.95;
@@ -94,13 +88,10 @@ function createRingtone(ctx: AudioContext): OscillatorNode[] {
   };
 
   const melody = [
-    // Phrase 1: Rising Call
     { note: notes.E5, offset: 0.0, dur: 0.42 },
     { note: notes.B5, offset: 0.14, dur: 0.42 },
     { note: notes.CSharp6, offset: 0.28, dur: 0.42 },
     { note: notes.E6, offset: 0.42, dur: 0.55 },
-
-    // Phrase 2: Joyful Answer
     { note: notes.Gsharp6, offset: 0.74, dur: 0.42 },
     { note: notes.Fsharp6, offset: 0.88, dur: 0.42 },
     { note: notes.Dsharp6, offset: 1.02, dur: 0.42 },
@@ -109,8 +100,8 @@ function createRingtone(ctx: AudioContext): OscillatorNode[] {
 
   const allOscs: OscillatorNode[] = [];
   const now = ctx.currentTime;
-  const cycleLength = 2.8; // Repeats every 2.8 seconds
-  const totalCycles = 16;  // Runs up to ~45 seconds
+  const cycleLength = 2.8;
+  const totalCycles = 16;
 
   for (let c = 0; c < totalCycles; c++) {
     const cycleStart = now + c * cycleLength;
@@ -124,7 +115,6 @@ function createRingtone(ctx: AudioContext): OscillatorNode[] {
 }
 
 // Buzz Signature Soft Dial Tone (Outgoing Call)
-// Gentle dual marimba ping (E5 -> B5) with warm acoustic decay every 2.6 seconds
 function createDialTone(ctx: AudioContext): OscillatorNode[] {
   const master = ctx.createGain();
   const filter = ctx.createBiquadFilter();
@@ -143,8 +133,8 @@ function createDialTone(ctx: AudioContext): OscillatorNode[] {
 
   for (let c = 0; c < totalCycles; c++) {
     const cycleStart = now + c * cycleLength;
-    const o1 = playMarimbaBar(ctx, 659.25, cycleStart, filter, 0.45); // E5
-    const o2 = playMarimbaBar(ctx, 987.77, cycleStart + 0.18, filter, 0.6); // B5
+    const o1 = playMarimbaBar(ctx, 659.25, cycleStart, filter, 0.45);
+    const o2 = playMarimbaBar(ctx, 987.77, cycleStart + 0.18, filter, 0.6);
     allOscs.push(...o1, ...o2);
   }
 
@@ -166,19 +156,26 @@ export function useCallSounds() {
     }
   }, []);
 
-  const playRingtone = useCallback(() => {
+  const getAudioContext = useCallback(async () => {
     stopSound();
-    const ctx = new AudioContext();
+    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    const ctx = new AudioCtx();
+    if (ctx.state === "suspended") {
+      try { await ctx.resume(); } catch {}
+    }
     ctxRef.current = ctx;
-    oscsRef.current = createRingtone(ctx);
+    return ctx;
   }, [stopSound]);
 
-  const playDialTone = useCallback(() => {
-    stopSound();
-    const ctx = new AudioContext();
-    ctxRef.current = ctx;
+  const playRingtone = useCallback(async () => {
+    const ctx = await getAudioContext();
+    oscsRef.current = createRingtone(ctx);
+  }, [getAudioContext]);
+
+  const playDialTone = useCallback(async () => {
+    const ctx = await getAudioContext();
     oscsRef.current = createDialTone(ctx);
-  }, [stopSound]);
+  }, [getAudioContext]);
 
   useEffect(() => {
     return () => { stopSound(); };
