@@ -28,6 +28,7 @@ interface CallScreenProps {
   onReject?: () => void;
   onToggleMute: () => void;
   onToggleVideo: () => void;
+  onFlipCamera?: () => Promise<boolean>;
 }
 
 const triggerHaptic = () => {
@@ -49,6 +50,7 @@ const CallScreen = ({
   onReject,
   onToggleMute,
   onToggleVideo,
+  onFlipCamera,
 }: CallScreenProps) => {
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(false);
@@ -108,6 +110,14 @@ const CallScreen = ({
 
   const handleFlipCamera = async () => {
     triggerHaptic();
+    if (onFlipCamera) {
+      const ok = await onFlipCamera();
+      if (ok) {
+        setFacingMode((prev) => (prev === "user" ? "environment" : "user"));
+      }
+      return;
+    }
+
     const nextMode = facingMode === "user" ? "environment" : "user";
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
