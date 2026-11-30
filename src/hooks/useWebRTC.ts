@@ -313,9 +313,60 @@ export function useWebRTC(currentUserId: string | undefined) {
     if (audioTrack) audioTrack.enabled = !audioTrack.enabled;
   }, []);
 
-  const toggleVideo = useCallback(() => {
+   const toggleVideo = useCallback(() => {
     const videoTrack = localStreamRef.current?.getVideoTracks()[0];
     if (videoTrack) videoTrack.enabled = !videoTrack.enabled;
+  }, []);
+
+  // Real Hardware Camera Switch (Front <-> Rear) with WebRTC Live Track Replacement
+  const flipCamera = useCallback(async (): Promise<boolean> => {
+    if (!pcRef.current || !localStreamRef.current) return false;
+    const currentVideoTrack = localStreamRef.current.getVideoTracks()[0];
+    if (!currentVideoTrack) return false;
+
+    const currentFacing = currentVideoTrack.getSettings()?.facingMode;
+    const nextFacing = currentFacing === "environment" ? "user" : "environment";
+
+    try {
+      let newStream: MediaStream;
+      try {
+        newStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { exact: nextFacing } },
+          audio: false,
+        });
+      } catch {
+        newStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: nextFacing },
+          audio: false,
+        });
+      }
+
+      const newTrack = newStream.getVideoTracks()[0];
+      if (!newTrack) return false;
+
+      // 1. Live WebRTC Sender par track replace karein taaki remote peer ko flipped video stream mile
+      const senders = pcRef.current.getSenders();
+      const videoSender = senders.find((s) => s.track && s.track.kind === "video");
+      if (videoSender) {
+        await videoSender.replaceTrack(newTrack);
+      }
+
+      // 2. Stop purana track aur local stream me naya attach karein
+      currentVideoTrack.stop();
+      localStreamRef.current.removeTrack(currentVideoTrack);
+      localStreamRef.current.addTrack(newTrack);
+
+      // 3. Local preview video element update karein
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = localStreamRef.current;
+      }
+
+      return true;
+    } catch (err) {
+      console.warn("Camera flip failed:", err);
+      toast.error("Camera flip is device par support nahi karta");
+      return false;
+    }
   }, []);
 
   // Persistent User Inbox Signaling Channel
@@ -372,6 +423,12 @@ export function useWebRTC(currentUserId: string | undefined) {
       .subscribe();
 
     return () => {
+   toggleMute,
+    toggleVideo,
+    flipCamera,
+  };
+}
+
       supabase.removeChannel(myChannel);
     };
   }, [currentUserId, playRingtone, sendDirectSignal, stopSound, cleanup]);
