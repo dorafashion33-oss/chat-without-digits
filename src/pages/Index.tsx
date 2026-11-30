@@ -81,6 +81,7 @@ const Index = () => {
     rejectCall,
     toggleMute,
     toggleVideo,
+    flipCamera,
   } = useWebRTC(currentUserId);
 
   const groupCall = useGroupCall(currentUserId);
@@ -110,11 +111,11 @@ const Index = () => {
   const handleEnablePushNotification = async () => {
     if (!currentUserId) return;
 
-    // Agar Chrome me pehle se blocked hai
+    // Agar Chrome Android me notifications pehle se blocked/dismissed hain
     if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "denied") {
       toast.error(
-        "Notifications Chrome me blocked hain. URL ke paas 🔒 lock icon par tap karke Permissions ➔ Allow karein, phir page reload karein.",
-        { duration: 7000 }
+        "Chrome me Notifications Blocked hain! Unlock karne ke liye: 1) Address bar me 🔒 Lock icon tap karein 2) Permissions me jayein 3) Notifications ko Allow karke page refresh karein.",
+        { duration: 9000 }
       );
       return;
     }
@@ -122,9 +123,9 @@ const Index = () => {
     const ok = await enablePush(currentUserId);
     if (ok) {
       setShowPushPrompt(false);
-      toast.success("Notifications enabled! 🔔 Never miss messages or calls.");
+      toast.success("Notifications active! 🔔 Ab call aur messages background me aayenge.");
     } else {
-      toast.error("Notification permission nahi mili. URL ke paas 🔒 lock icon se allow karein.");
+      toast.error("Permission nahi mili. Browser ke lock icon se Notifications Allow karein.");
     }
   };
 
@@ -301,6 +302,7 @@ const Index = () => {
             onReject={rejectCall}
             onToggleMute={toggleMute}
             onToggleVideo={toggleVideo}
+            onFlipCamera={flipCamera}
           />
         )}
 
