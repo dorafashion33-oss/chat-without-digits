@@ -313,7 +313,7 @@ export function useWebRTC(currentUserId: string | undefined) {
     if (audioTrack) audioTrack.enabled = !audioTrack.enabled;
   }, []);
 
-   const toggleVideo = useCallback(() => {
+  const toggleVideo = useCallback(() => {
     const videoTrack = localStreamRef.current?.getVideoTracks()[0];
     if (videoTrack) videoTrack.enabled = !videoTrack.enabled;
   }, []);
@@ -344,7 +344,7 @@ export function useWebRTC(currentUserId: string | undefined) {
       const newTrack = newStream.getVideoTracks()[0];
       if (!newTrack) return false;
 
-      // 1. Live WebRTC Sender par track replace karein taaki remote peer ko flipped video stream mile
+      // 1. Live WebRTC Sender par track replace karein taaki remote peer ko live flipped feed mile
       const senders = pcRef.current.getSenders();
       const videoSender = senders.find((s) => s.track && s.track.kind === "video");
       if (videoSender) {
@@ -423,12 +423,6 @@ export function useWebRTC(currentUserId: string | undefined) {
       .subscribe();
 
     return () => {
-   toggleMute,
-    toggleVideo,
-    flipCamera,
-  };
-}
-
       supabase.removeChannel(myChannel);
     };
   }, [currentUserId, playRingtone, sendDirectSignal, stopSound, cleanup]);
@@ -467,6 +461,7 @@ export function useWebRTC(currentUserId: string | undefined) {
     rejectCall,
     toggleMute,
     toggleVideo,
+    flipCamera,
   };
 }
 
