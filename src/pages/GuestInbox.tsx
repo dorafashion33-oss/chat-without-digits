@@ -1,3 +1,4 @@
+import buzzLogo from "@/assets/buzz-logo.jpeg";
 import { useEffect, useRef, useState } from "react";
 import { 
   ArrowLeft, Copy, Send, Ghost, QrCode, Search, Check, 
@@ -417,7 +418,17 @@ export default function GuestInbox() {
 
             <div className="mt-4 flex justify-center">
               <div className="rounded-2xl border-2 border-[#0a0a0a] bg-white p-3.5 shadow-[0_3px_0_0_#0a0a0a]">
-                <QRCodeSVG value={guestLink} size={150} level="H" />
+                <QRCodeSVG
+  value={guestLink}
+  size={150}
+  level="H"
+  imageSettings={{
+    src: buzzLogo,
+    height: 32,
+    width: 32,
+    excavate: true,
+  }}
+/>
               </div>
             </div>
 
