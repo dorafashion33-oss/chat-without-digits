@@ -1,3 +1,6 @@
+import buzzLogo from "@/assets/buzz-logo.jpeg";
+import { encryptPairingGrant } from "@/lib/pairingCrypto";
+import { clearAuthSessionPersistence } from "@/lib/authPersistence";
 import UserProfileDialog from "./UserProfileDialog";
 import { enablePush, pushSupported } from "@/lib/push";
 import {
@@ -706,8 +709,19 @@ const DiscoverPanel = ({
 
       {showQR && me && (
         <div className="p-4 border-b-2 border-[#0a0a0a] bg-[#E2ECFF] flex flex-col items-center">
-          <div className="rounded-2xl border-3 border-[#0a0a0a] bg-white p-4 shadow-[0_4px_0_0_#0a0a0a]">
-            <QRCodeSVG value={`https://buzzofficial.vercel.app/c/${me.username}`} size={140} level="H" />
+          <div className="rounded-2xl border-3 border-[#0a0a0a] bg-white p-4 shadow-[0_4px_0_0_#0a0a0a]"   
+ 
+   <QRCodeSVG         
+  value={`https://buzzofficial.vercel.app/c/${me.username}`}
+  size={140}
+  level="H"
+  imageSettings={{
+    src: buzzLogo,
+    height: 30,
+    width: 30,
+    excavate: true,
+  }}
+/>
           </div>
           <p className="mt-2 font-mono text-xs font-black text-[#0a0a0a]">@{me.username}</p>
         </div>
@@ -1370,13 +1384,15 @@ const LinkedDevicesView = ({ onBack, username }: { onBack: () => void; username?
   }, [showScannerModal]);
 
   // Guaranteed Realtime Authorization (Both QR and PIN)
-  const performAuthorization = async (rawCodeOrPin: string) => {
+   const performAuthorization = async (rawCodeOrPin: string) => {
     let cleanPin = rawCodeOrPin.trim();
+    let targetPublicKey: any = null;
 
     // Check if JSON QR payload
     try {
       const parsed = JSON.parse(cleanPin);
       if (parsed.sessionId) cleanPin = parsed.sessionId;
+      if (parsed.publicKey) targetPublicKey = parsed.publicKey;
     } catch {}
 
     // Check if URL payload
@@ -1423,16 +1439,28 @@ const LinkedDevicesView = ({ onBack, username }: { onBack: () => void; username?
         });
       });
 
+      // Prepare payload (Encrypted if public key provided)
+      const grantPayload: any = {
+        access_token: session.access_token,
+        refresh_token: session.refresh_token,
+        username: username || session.user.user_metadata?.username || "user",
+      };
+
+      if (targetPublicKey) {
+        try {
+          const encrypted = await encryptPairingGrant(targetPublicKey, grantPayload);
+          grantPayload.encrypted = encrypted;
+        } catch (encErr) {
+          console.warn("Could not encrypt grant, sending standard payload", encErr);
+        }
+      }
+
       // Send 3 bursts (150ms apart) to guarantee delivery across the websocket
       for (let i = 0; i < 3; i++) {
         await channel.send({
           type: "broadcast",
           event: "auth-grant",
-          payload: {
-            access_token: session.access_token,
-            refresh_token: session.refresh_token,
-            username: username || session.user.user_metadata?.username || "user",
-          },
+          payload: grantPayload,
         });
         await new Promise((r) => setTimeout(r, 150));
       }
@@ -2157,8 +2185,18 @@ const ProfilePanel = ({ onBack, username }: { onBack?: () => void; username?: st
           {showQR && username && (
             <div className="mt-3 flex flex-col items-center pt-3 border-t-2 border-[#0a0a0a]/15">
               <div className="rounded-2xl border-2 border-[#0a0a0a] bg-white p-3 shadow-[0_3px_0_0_#0a0a0a]">
-                <QRCodeSVG value={`https://buzzofficial.vercel.app/c/${username}`} size={130} level="H" />
-              </div>
+                <QRCodeSVG
+  value={`https://buzzofficial.vercel.app/c/${username}`}
+  size={130}
+  level="H"
+  imageSettings={{
+    src: buzzLogo,
+    height: 28,
+    width: 28,
+    excavate: true,
+  }}
+/>
+
               <p className="mt-2 text-[10px] font-mono font-bold text-[#5b5b55]">Scan to chat with @{username}</p>
             </div>
           )}
@@ -2167,6 +2205,7 @@ const ProfilePanel = ({ onBack, username }: { onBack?: () => void; username?: st
         {/* Direct Logout */}
         <button
           onClick={async () => {
+            clearAuthSessionPersistence();
             await supabase.auth.signOut();
             toast.success("Logged out");
           }}
