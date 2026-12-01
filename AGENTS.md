@@ -5,3 +5,4 @@
 - App-wide reveal motion is centralized in `MotionFX` so dynamic screens share one reduced-motion-safe behavior.
 - Direct and group message forwarding share `MessageForwardDialog` so destination selection and message provenance stay consistent across devices.
 - Direct and group chats share an account-scoped ChatThemeProvider and semantic chat-theme CSS tokens; only explicit choices persist locally so navigation and app appearance never reset the selected chat theme.
+- QR login sends per-request ECDH/AES-GCM encrypted session grants over Realtime, while restore is gated by persistent opt-in or the current browser session, so bearer tokens stay private and unchecked logins expire with the browser session.
