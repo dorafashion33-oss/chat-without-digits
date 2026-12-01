@@ -379,6 +379,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      cleanup_expired_buzz_data: { Args: never; Returns: Json }
       guest_fetch: {
         Args: { _thread: string; _token: string }
         Returns: {
