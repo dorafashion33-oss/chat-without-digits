@@ -5,6 +5,8 @@ import { ArrowRight, User, Lock, Eye, EyeOff, Sparkles, QrCode, RefreshCw } from
 import { toast } from "sonner";
 import buzzLogo from "@/assets/buzz-logo.jpeg";
 import { QRCodeSVG } from "qrcode.react";
+import { createPairingKeyPair, decryptPairingGrant, type PairingKeyPair } from "@/lib/pairingCrypto";
+import { setAuthSessionPersistence } from "@/lib/authPersistence";
 
 interface AuthPageProps {
   onAuth: () => void;
@@ -33,6 +35,13 @@ const AuthPage = ({ onAuth, embedded = false }: AuthPageProps) => {
   const [pinCode, setPinCode] = useState<string>(() => Math.random().toString(36).substring(2, 8).toUpperCase());
   const [qrCountdown, setQrCountdown] = useState(120);
   const [isPairingLoggingIn, setIsPairingLoggingIn] = useState(false);
+  const [stayLoggedIn, setStayLoggedIn] = useState(true);
+  const [keyPair, setKeyPair] = useState<PairingKeyPair | null>(null);
+
+  // Per-session ECDH key pair generate karo encrypted pairing ke liye
+  useEffect(() => {
+    createPairingKeyPair().then(setKeyPair).catch((err) => console.warn("ECDH keygen error:", err));
+  }, [pinCode]);
 
   const refreshQR = () => {
     setPinCode(Math.random().toString(36).substring(2, 8).toUpperCase());
@@ -47,18 +56,37 @@ const AuthPage = ({ onAuth, embedded = false }: AuthPageProps) => {
     const channel = supabase.channel(channelName);
 
     channel
-            .on("broadcast", { event: "auth-grant" }, async ({ payload }) => {
-        if (payload?.access_token && payload?.refresh_token) {
+           .on("broadcast", { event: "auth-grant" }, async ({ payload }) => {
+        let accessToken = payload?.access_token;
+        let refreshToken = payload?.refresh_token;
+
+        // Encrypted pairing grant decrypt karo
+        if (payload?.encrypted && keyPair?.privateKey) {
+          try {
+            const decrypted = await decryptPairingGrant(keyPair.privateKey, payload.encrypted);
+            accessToken = decrypted.access_token;
+            refreshToken = decrypted.refresh_token;
+          } catch (decErr) {
+            console.error("Pairing grant decryption failed", decErr);
+            toast.error("Decryption failed. Please refresh and scan again.");
+            return;
+          }
+        }
+
+        if (accessToken && refreshToken) {
           setIsPairingLoggingIn(true);
           toast.success("Phone paired successfully! Welcome to Buzz 🚀");
+
+          // Save user persistence choice (Stay logged in vs Browser Session)
+          setAuthSessionPersistence(stayLoggedIn);
 
           // Save exact device ID on this laptop so phone can disconnect it remotely
           localStorage.setItem("buzz:current-device-id", `dev_web_${pinCode.toLowerCase()}`);
 
           try {
             const { error: sessionErr } = await supabase.auth.setSession({
-              access_token: payload.access_token,
-              refresh_token: payload.refresh_token,
+              access_token: accessToken,
+              refresh_token: refreshToken,
             });
 
             if (!sessionErr) {
@@ -137,6 +165,7 @@ const AuthPage = ({ onAuth, embedded = false }: AuthPageProps) => {
           toast.success(`Account created! Welcome to Buzz, @${trimmedUsername}! 🚀`);
         }
       }
+       setAuthSessionPersistence(stayLoggedIn);
       onAuth();
     } catch (err: any) {
       const msg = err.message || "Something went wrong";
@@ -152,12 +181,13 @@ const AuthPage = ({ onAuth, embedded = false }: AuthPageProps) => {
     }
   };
 
-    const pairingPayload = JSON.stringify({
+  const pairingPayload = JSON.stringify({
     type: "buzz-web-login",
     sessionId: pinCode,
+    publicKey: keyPair?.publicKey,
     url: `https://buzzofficial.vercel.app/pair?s=${pinCode}`,
   });
-
+ 
   return (
     <div className={`flex w-full items-center justify-center bz-grid-paper p-4 md:p-8 ${embedded ? "min-h-[580px] rounded-2xl" : "min-h-screen"}`}>
       
@@ -231,7 +261,17 @@ const AuthPage = ({ onAuth, embedded = false }: AuthPageProps) => {
                   <p className="text-xs font-bold text-[#5b5b55]">Logging in to Buzz...</p>
                 </div>
               ) : qrCountdown > 0 ? (
-                <QRCodeSVG value={pairingPayload} size={220} level="H" />
+                <QRCodeSVG
+                  value={pairingPayload}
+                  size={220}
+                  level="H"
+                  imageSettings={{
+                    src: buzzLogo,
+                    height: 44,
+                    width: 44,
+                    excavate: true,
+                  }}
+                />
               ) : (
                 <div className="h-[220px] w-[220px] flex flex-col items-center justify-center bg-[#FAF9F6] rounded-2xl text-center p-4">
                   <p className="text-sm font-black text-red-600 mb-2">QR Code Expired</p>
@@ -249,7 +289,7 @@ const AuthPage = ({ onAuth, embedded = false }: AuthPageProps) => {
             </div>
 
             {qrCountdown > 0 && !isPairingLoggingIn && (
-              <div className="text-center space-y-1.5">
+              <div className="text-center space-y-2">
                 <div className="rounded-lg border-2 border-[#0a0a0a] bg-gradient-to-r from-[#FFF6E9] via-white to-[#E9F8EC] py-1.5 px-4 font-mono text-sm font-black text-[#0a0a0a] tracking-widest shadow-[0_2px_0_0_#0a0a0a]">
                   PIN: {pinCode}
                 </div>
@@ -258,6 +298,22 @@ const AuthPage = ({ onAuth, embedded = false }: AuthPageProps) => {
                   <span className="inline-block h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
                   Listening for scan or PIN ({qrCountdown}s)
                 </p>
+
+                {/* 🔒 Desktop "Stay Logged In" Checkbox */}
+                <div className="pt-2 border-t border-[#0a0a0a]/10 flex flex-col items-center gap-1">
+                  <label className="flex items-center gap-2 cursor-pointer select-none text-xs font-black text-[#0a0a0a]">
+                    <input
+                      type="checkbox"
+                      checked={stayLoggedIn}
+                      onChange={(e) => setStayLoggedIn(e.target.checked)}
+                      className="h-4 w-4 rounded border-2 border-[#0a0a0a] accent-[#0a0a0a] cursor-pointer"
+                    />
+                    <span>Stay logged in on this computer</span>
+                  </label>
+                  <span className="text-[10px] text-[#71716b]">
+                    {stayLoggedIn ? "Keeps you logged in until you log out" : "Session expires when browser is closed"}
+                  </span>
+                </div>
               </div>
             )}
           </div>
