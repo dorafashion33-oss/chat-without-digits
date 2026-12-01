@@ -642,10 +642,20 @@ export default function BuzzPublicPage({
               <span className="sarvam-gradient-spectrum">Scan with Phone to Install</span>
             </h3>
             <div className="inline-block rounded-2xl border-3 border-[#0a0a0a] bg-white p-4 shadow-[0_4px_0_0_#0a0a0a]">
-             <QRCodeSVG value="https://buzzofficial.vercel.app" size={160} level="H" />
+             <QRCodeSVG
+               value="https://buzzofficial.vercel.app"
+               size={160}
+               level="H"
+               imageSettings={{
+                 src: buzzLogo,
+                 height: 34,
+                 width: 34,
+                 excavate: true,
+               }}
+             />
             </div>
             <p className="mt-3 text-[11px] font-mono font-bold text-[#5b5b55]">
-              https://chat-without-digits.lovable.app
+              https://buzzofficial.vercel.app
             </p>
           </div>
         </div>
