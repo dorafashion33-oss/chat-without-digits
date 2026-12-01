@@ -1,3 +1,4 @@
+import { canRestoreAuthSession, clearAuthSessionPersistence } from "@/lib/authPersistence";
 import { syncPush, enablePush } from "@/lib/push";
 import { runAutoCleanup } from "@/lib/autoCleanup";
 import { listenForRemoteLogout } from "@/lib/buzzConnect";
@@ -148,7 +149,16 @@ const Index = () => {
   useEffect(() => {
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      if (session && !canRestoreAuthSession()) {
+        await supabase.auth.signOut();
+        clearAuthSessionPersistence();
+        setSession(null);
+        setUsername("");
+        setLoading(false);
+        return;
+      }
+
       setSession(session);
       if (session?.user) {
         const meta = session.user.user_metadata;
@@ -157,7 +167,16 @@ const Index = () => {
       setLoading(false);
     });
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (session && !canRestoreAuthSession()) {
+        await supabase.auth.signOut();
+        clearAuthSessionPersistence();
+        setSession(null);
+        setUsername("");
+        setLoading(false);
+        return;
+      }
+
       setSession(session);
       if (session?.user) {
         const meta = session.user.user_metadata;
