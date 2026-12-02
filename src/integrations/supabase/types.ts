@@ -25,6 +25,7 @@ export type Database = {
           started_at: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           call_type?: string
           callee_id: string
@@ -54,17 +55,18 @@ export type Database = {
           caller_id: string
           created_at: string
           id: string
-          signal_data: Json
+          signal_data: NonNullable<Json>
           signal_type: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           call_type?: string
           callee_id: string
           caller_id: string
           created_at?: string
           id?: string
-          signal_data?: Json
+          signal_data?: NonNullable<Json>
           signal_type: string
           status?: string
         }
@@ -74,7 +76,7 @@ export type Database = {
           caller_id?: string
           created_at?: string
           id?: string
-          signal_data?: Json
+          signal_data?: NonNullable<Json>
           signal_type?: string
           status?: string
         }
@@ -88,6 +90,7 @@ export type Database = {
           role: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           group_id: string
           id?: string
@@ -120,6 +123,7 @@ export type Database = {
           sender_id: string
           text: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           group_id: string
@@ -154,6 +158,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -182,6 +187,7 @@ export type Database = {
           text: string
           thread_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           from_guest?: boolean
@@ -215,6 +221,7 @@ export type Database = {
           nickname: string
           owner_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           guest_token?: string
@@ -242,6 +249,7 @@ export type Database = {
           sender_id: string
           text: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -267,6 +275,7 @@ export type Database = {
           viewed_at: string
           viewer_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           moment_id: string
@@ -290,6 +299,7 @@ export type Database = {
           text: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           expires_at?: string
@@ -321,6 +331,7 @@ export type Database = {
           user_id: string
           username: string
         }
+        ComputedFields: never
         Insert: {
           about?: string | null
           avatar_url?: string | null
@@ -356,6 +367,7 @@ export type Database = {
           p256dh: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           auth: string
           created_at?: string
@@ -379,7 +391,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      cleanup_expired_buzz_data: { Args: never; Returns: Json }
+      cleanup_expired_buzz_data: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       guest_fetch: {
         Args: { _thread: string; _token: string }
         Returns: {
