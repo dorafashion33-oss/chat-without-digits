@@ -1,3 +1,4 @@
+import { usePresence } from "@/hooks/usePresence";
 import { canRestoreAuthSession, clearAuthSessionPersistence } from "@/lib/authPersistence";
 import { syncPush, enablePush } from "@/lib/push";
 import { runAutoCleanup } from "@/lib/autoCleanup";
@@ -52,6 +53,7 @@ const Index = () => {
     clearChat,
     deleteChat,
   } = useRealtimeMessages(currentUserId);
+    usePresence(currentUserId);
 
   const { moments, postMoment, deleteMoment, recordView } = useMoments(currentUserId);
 
