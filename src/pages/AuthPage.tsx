@@ -153,7 +153,7 @@ const AuthPage = ({ onAuth, embedded = false }: AuthPageProps) => {
         if (loginErr) throw loginErr;
         toast.success(`Welcome back, @${trimmedUsername}! 🎉`);
       } else {
-        const { data, error: signupErr } = await supabase.auth.signUp({
+         const { data, error: signupErr } = await supabase.auth.signUp({
           email: toEmail(raw),
           password,
           options: {
@@ -161,10 +161,19 @@ const AuthPage = ({ onAuth, embedded = false }: AuthPageProps) => {
           },
         });
         if (signupErr) throw signupErr;
-        if (data.user) {
-          toast.success(`Account created! Welcome to Buzz, @${trimmedUsername}! 🚀`);
+
+        // Session ensure karein taaki user turant app me seamlessly enter kare
+        if (!data.session) {
+          const { error: loginFallbackErr } = await supabase.auth.signInWithPassword({
+            email: toEmail(raw),
+            password,
+          });
+          if (loginFallbackErr) throw loginFallbackErr;
         }
+
+        toast.success(`Account created! Welcome to Buzz, @${trimmedUsername}! 🚀`);
       }
+      
        setAuthSessionPersistence(stayLoggedIn);
       onAuth();
     } catch (err: any) {
