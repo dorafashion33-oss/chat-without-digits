@@ -451,7 +451,7 @@ export default function BuzzPublicPage({
     );
   }
 
-    /* ────────── TERMS OF SERVICE PAGE (LEGAL & COMPLIANCE) ────────── */
+  /* ────────── TERMS OF SERVICE PAGE (LEGAL & COMPLIANCE) ────────── */
   if (page === "terms") {
     return (
       <div className="mx-auto max-w-5xl px-5 py-12 md:py-20 space-y-12 text-left">
