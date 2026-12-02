@@ -124,17 +124,24 @@ export default function GuestChat() {
       localStorage.setItem(nicknameKey(username), cleanNick);
     } catch {}
 
-    const { data, error: rpcError } = await supabase.rpc("guest_start", {
+     const { data, error: rpcError } = await supabase.rpc("guest_start", {
       _username: username.toLowerCase(),
       _nickname: cleanNick,
     });
     setBusy(false);
-    if (rpcError || !data || !(data as any).thread_id) {
+
+    // Array ya single row dono format ko safely handle karein
+    const row: any = Array.isArray(data) ? data[0] : data;
+    const threadId = row?.thread_id;
+    const token = row?.token || row?.guest_token;
+    const ownerName = row?.owner_name || username;
+
+    if (rpcError || !row || !threadId || !token) {
       setError(rpcError?.message || "User not found or link expired.");
       return;
     }
-    const res = data as unknown as { thread_id: string; guest_token: string; owner_name: string };
-    const s: Session = { thread: res.thread_id, token: res.guest_token, owner: res.owner_name };
+    const s: Session = { thread: threadId, token, owner: ownerName };
+
     setSession(s);
     try {
       localStorage.setItem(key(username), JSON.stringify(s));
