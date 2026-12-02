@@ -90,17 +90,36 @@ export function useMoments(currentUserId: string | undefined) {
     return () => { supabase.removeChannel(channel); };
   }, [fetchMoments]);
 
-    const recordView = useCallback(async (momentId: string, ownerId?: string) => {
+  const recordView = useCallback(async (momentId: string, ownerId?: string) => {
     if (!currentUserId) return;
-    // Apna khud ka moment dekhne par view count na badhaye
+    // Khud ka moment dekhne par view count na badhaye
     if (ownerId && ownerId === currentUserId) return;
-    await supabase.from("moment_views").upsert(
-      { moment_id: momentId, viewer_id: currentUserId },
-      { onConflict: "moment_id,viewer_id" }
+
+    // 1. Optimistic Local Update: Viewer count turant screen par badhao
+    setMoments((prev) =>
+      prev.map((m) => {
+        if (m.id !== momentId) return m;
+        const alreadyViewed = (m.views || []).some((v) => v.viewer_id === currentUserId);
+        if (alreadyViewed) return m;
+        const newView: MomentView = {
+          viewer_id: currentUserId,
+          viewed_at: new Date().toISOString(),
+        };
+        const updatedViews = [...(m.views || []), newView];
+        return { ...m, views: updatedViews, view_count: updatedViews.length };
+      })
     );
-    // Refresh to update counts
-    fetchMoments();
-  }, [currentUserId, fetchMoments]);
+
+    // 2. Cloud DB Upsert
+    try {
+      await supabase.from("moment_views").upsert(
+        { moment_id: momentId, viewer_id: currentUserId },
+        { onConflict: "moment_id,viewer_id" }
+      );
+    } catch (e) {
+      console.warn("View record error:", e);
+    }
+  }, [currentUserId]);
 
   const postMoment = useCallback(async (text: string, imageFile?: File) => {
     if (!currentUserId) return false;
