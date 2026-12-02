@@ -153,17 +153,25 @@ export function useWebRTC(currentUserId: string | undefined) {
     }
   }, []);
 
+ const activeSignalingChannelRef = useRef<any>(null);
+
   const sendDirectSignal = useCallback((targetUserId: string, event: string, payload: any) => {
-    const channel = supabase.channel(`buzz-call:${targetUserId}`);
-    channel.subscribe((status) => {
-      if (status === "SUBSCRIBED") {
-        channel.send({
-          type: "broadcast",
-          event,
-          payload,
-        });
-      }
-    });
+    const topic = `buzz-call:${targetUserId}`;
+    let ch = activeSignalingChannelRef.current;
+    if (!ch || ch.topic !== `realtime:${topic}`) {
+      ch = supabase.channel(topic);
+      activeSignalingChannelRef.current = ch;
+    }
+    
+    if (ch.state === "joined") {
+      ch.send({ type: "broadcast", event, payload });
+    } else {
+      ch.subscribe((status: string) => {
+        if (status === "SUBSCRIBED") {
+          ch.send({ type: "broadcast", event, payload });
+        }
+      });
+    }
   }, []);
 
   const createPC = useCallback(
@@ -422,10 +430,10 @@ export function useWebRTC(currentUserId: string | undefined) {
       })
       .subscribe();
 
-    return () => {
+     return () => {
       supabase.removeChannel(myChannel);
     };
-  }, [currentUserId, playRingtone, sendDirectSignal, stopSound, cleanup]);
+  }, [currentUserId]);
 
   const acceptCall = useCallback(async () => {
     stopSound();
