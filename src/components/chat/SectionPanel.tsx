@@ -228,12 +228,15 @@ const MomentsPanel = ({
   const lang = useAppLanguage();
   const [newText, setNewText] = useState("");
   const [mediaFile, setMediaFile] = useState<File | null>(null);
+  const [mediaPreviewUrl, setMediaPreviewUrl] = useState<string | null>(null);
+  const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [posting, setPosting] = useState(false);
   const [viewingMomentId, setViewingMomentId] = useState<string | null>(null);
   const [showViewersList, setShowViewersList] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  // Always reactive to latest moments & views
+  const QUICK_EMOJIS = ["🔥", "❤️", "✨", "🇮🇳", "🎉", "🚀", "💬", "😂", "🙏", "👏"];
+
   const viewingMoment = moments.find((m) => m.id === viewingMomentId) || null;
 
   const formatViewTime = (dateString: string) => {
@@ -244,6 +247,12 @@ const MomentsPanel = ({
     return new Date(dateString).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   };
 
+  const handleFileSelect = (f: File) => {
+    setMediaFile(f);
+    setMediaPreviewUrl(URL.createObjectURL(f));
+    setIsEditorOpen(true);
+  };
+
   const handlePost = async () => {
     if (!newText.trim() && !mediaFile) return;
     setPosting(true);
@@ -251,6 +260,9 @@ const MomentsPanel = ({
     if (ok) {
       setNewText("");
       setMediaFile(null);
+      if (mediaPreviewUrl) URL.revokeObjectURL(mediaPreviewUrl);
+      setMediaPreviewUrl(null);
+      setIsEditorOpen(false);
       toast.success(tr(lang, "Moment shared! Disappears in 24 hours ⏱️", "मोमेंट शेयर हो गया! 24 घंटे में हट जाएगा ⏱️"));
     }
     setPosting(false);
@@ -270,42 +282,124 @@ const MomentsPanel = ({
           )}
           <h1 className="text-lg font-black text-[#0a0a0a]">{tr(lang, "Moments (24h) ⏱️", "मोमेंट्स (24 घंटे) ⏱️")}</h1>
         </div>
+        <button
+          onClick={() => {
+            setIsEditorOpen(true);
+          }}
+          className="bz-btn bz-btn-yellow px-3 py-1.5 text-xs font-black shadow-[0_2px_0_0_#0a0a0a]"
+        >
+          + {tr(lang, "New Story", "नया मोमेंट")}
+        </button>
       </div>
 
-      <div className="p-4 border-b-2 border-[#0a0a0a]/15 bg-white space-y-3">
-        <textarea
-          value={newText}
-          onChange={(e) => setNewText(e.target.value)}
-          placeholder={tr(lang, "Share what's on your mind...", "अपने विचार यहाँ साझा करें...")}
-          className="w-full rounded-xl border-2 border-[#0a0a0a] bg-[#fffbec] p-3 text-xs font-semibold outline-none resize-none"
-          rows={2}
-        />
-        <div className="flex items-center justify-between">
-          <button
-            onClick={() => fileRef.current?.click()}
-            className="bz-btn bz-btn-white px-3 py-1.5 text-xs font-bold"
-          >
-            <Camera className="h-3.5 w-3.5" /> {mediaFile ? "Media Selected 📷" : tr(lang, "Attach Media", "फोटो जोड़ें")}
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
-            className="hidden"
-            accept="image/*,video/*"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) setMediaFile(f);
-            }}
-          />
-          <button
-            onClick={handlePost}
-            disabled={posting || (!newText.trim() && !mediaFile)}
-            className="bz-btn bz-btn-yellow px-4 py-1.5 text-xs font-black disabled:opacity-50"
-          >
-            {posting ? tr(lang, "Sharing...", "शेयर हो रहा है...") : tr(lang, "Post Moment", "पोस्ट करें")}
-          </button>
-        </div>
-      </div>
+      {/* Hidden Media Input */}
+      <input
+        ref={fileRef}
+        type="file"
+        className="hidden"
+        accept="image/*,video/*"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) handleFileSelect(f);
+          e.target.value = "";
+        }}
+      />
+
+      {/* 📸 FULL STORY COMPOSER & EDITOR MODAL */}
+      <Dialog open={isEditorOpen} onOpenChange={(open) => {
+        if (!open && !posting) {
+          setIsEditorOpen(false);
+          setMediaFile(null);
+          if (mediaPreviewUrl) URL.revokeObjectURL(mediaPreviewUrl);
+          setMediaPreviewUrl(null);
+        }
+      }}>
+        <DialogContent className="max-w-md w-[92vw] rounded-3xl border-4 border-[#0a0a0a] bg-[#fffbec] p-5 shadow-[0_10px_0_0_#0a0a0a]">
+          <DialogHeader>
+            <DialogTitle className="text-base font-black text-[#0a0a0a] flex items-center justify-between">
+              <span>{tr(lang, "Create Story / Moment 📸", "मोमेंट पोस्ट करें 📸")}</span>
+              <span className="text-[10px] bg-amber-200 text-amber-900 border border-[#0a0a0a] px-2 py-0.5 rounded-full font-bold">
+                ⏱️ 24 Hours
+              </span>
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4 pt-2">
+            {/* Image Preview Box */}
+            {mediaPreviewUrl ? (
+              <div className="relative rounded-2xl overflow-hidden border-2 border-[#0a0a0a] bg-black max-h-60 flex items-center justify-center">
+                <img src={mediaPreviewUrl} alt="Preview" className="w-full h-full max-h-60 object-contain" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (mediaPreviewUrl) URL.revokeObjectURL(mediaPreviewUrl);
+                    setMediaFile(null);
+                    setMediaPreviewUrl(null);
+                  }}
+                  className="absolute top-2 right-2 bg-[#0a0a0a]/80 text-white p-1.5 rounded-full hover:bg-red-600 transition"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              <div
+                onClick={() => fileRef.current?.click()}
+                className="cursor-pointer border-2 border-dashed border-[#0a0a0a] rounded-2xl p-6 text-center hover:bg-white/60 transition"
+              >
+                <Camera className="h-8 w-8 mx-auto mb-2 text-[#0a0a0a]" />
+                <p className="text-xs font-bold text-[#0a0a0a]">
+                  {tr(lang, "Tap to attach Photo or Video", "फोटो या वीडियो जोड़ने के लिए टैप करें")}
+                </p>
+                <span className="text-[10px] text-[#5b5b55]">Max 10MB (Auto-compressed to WebP)</span>
+              </div>
+            )}
+
+            {/* Caption Input */}
+            <div>
+              <textarea
+                value={newText}
+                onChange={(e) => setNewText(e.target.value)}
+                placeholder={tr(lang, "Write a caption or thoughts...", "कैप्शन या विचार यहाँ लिखें...")}
+                className="w-full rounded-xl border-2 border-[#0a0a0a] bg-white p-3 text-xs font-semibold outline-none resize-none shadow-[0_2px_0_0_#0a0a0a]"
+                rows={3}
+              />
+            </div>
+
+            {/* Quick Emoji Bar */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+              {QUICK_EMOJIS.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  onClick={() => setNewText((prev) => prev + emoji)}
+                  className="px-2 py-1 bg-white border border-[#0a0a0a] rounded-lg text-sm hover:scale-110 active:scale-95 transition"
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setIsEditorOpen(false)}
+                className="bz-btn bz-btn-white px-4 py-2 text-xs font-bold"
+              >
+                {tr(lang, "Cancel", "रद्द करें")}
+              </button>
+              <button
+                type="button"
+                onClick={handlePost}
+                disabled={posting || (!newText.trim() && !mediaFile)}
+                className="bz-btn bz-btn-yellow px-5 py-2 text-xs font-black disabled:opacity-50"
+              >
+                {posting ? tr(lang, "Sharing...", "शेयर हो रहा है...") : tr(lang, "Post Story 🚀", "स्टोरी शेयर करें 🚀")}
+              </button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-3 bz-grid-paper">
         {moments.length === 0 ? (
