@@ -39,6 +39,8 @@ export type PublicPage =
   | "compare"
   | "contact";
 
+// This route list is intentionally exported for BuzzLanding alongside this page component.
+// eslint-disable-next-line react-refresh/only-export-components
 export const publicPages: PublicPage[] = [
   "features",
   "privacy",
