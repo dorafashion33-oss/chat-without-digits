@@ -152,11 +152,11 @@ export default function GuestChat() {
       const val = text.trim();
       setText("");
       setMsgs([{ id: `tmp-${Date.now()}`, from_guest: true, text: val, created_at: new Date().toISOString() }]);
-      await supabase.rpc("guest_send", {
-        _thread: res.thread_id,
-        _token: res.guest_token,
-        _text: val,
-      });
+ await supabase.rpc("guest_send", {
+  _thread: threadId,
+  _token: token,
+  _text: val,
+});
     }
   };
 
