@@ -453,9 +453,15 @@ const MomentsPanel = ({
               )}
               {m.text && <p className="text-xs font-semibold text-[#0a0a0a]">{m.text}</p>}
               <div className="mt-2 flex items-center justify-between text-[10px] font-mono font-bold text-[#5b5b55]">
-                <span className="flex items-center gap-1 text-emerald-800">
-                  <Eye className="h-3 w-3" /> {m.views?.length || m.view_count || 0} {tr(lang, "views", "देखा")}
-                </span>
+                {m.user_id === currentUserId ? (
+                  <span className="flex items-center gap-1 text-emerald-800">
+                    <Eye className="h-3 w-3" /> {m.views?.length || m.view_count || 0} {tr(lang, "views", "देखा")}
+                  </span>
+                ) : (
+                  <span className="text-[10px] text-purple-700 font-bold">
+                    ✨ @{m.profile?.username || "buzz"}
+                  </span>
+                )}
                 <span className="text-blue-600 font-bold">{tr(lang, "Tap to view story ›", "स्टोरी देखें ›")}</span>
               </div>
             </div>
@@ -583,8 +589,7 @@ const MomentsPanel = ({
                     {viewingMoment.text}
                   </p>
                 )}
-
-                <div className="flex items-center justify-between pt-2 border-t-2 border-[#0a0a0a]/15 text-xs font-bold">
+                  <div className="flex items-center justify-between pt-2 border-t-2 border-[#0a0a0a]/15 text-xs font-bold">
                   {viewingMoment.user_id === currentUserId ? (
                     <button
                       type="button"
@@ -595,10 +600,11 @@ const MomentsPanel = ({
                       <span>{viewingMoment.views?.length || 0} {tr(lang, "Views • Who viewed ›", "देखा • किसने देखा ›")}</span>
                     </button>
                   ) : (
-                    <span className="flex items-center gap-1.5 text-emerald-800">
-                      <Eye className="h-4 w-4" /> {viewingMoment.view_count || viewingMoment.views?.length || 0} {tr(lang, "Views", "व्यूज")}
+                    <span className="text-[10px] font-mono text-[#5b5b55] font-semibold">
+                      ⚡ 24h Buzz Story
                     </span>
                   )}
+                  
                   {viewingMoment.user_id === currentUserId && (
                     <button
                       onClick={() => {
