@@ -202,7 +202,7 @@ const SectionPanel = ({
     case "settings":
       return <SettingsPanel onBack={onBack} username={username} />;
     case "profile":
-      return <ProfilePanel onBack={onBack} username={username} />;
+      return <ProfilePanel onBack={onBack} username={username} onStartChat={onStartChat} />;
     default:
       return null;
   }
@@ -2101,7 +2101,15 @@ const HelpView = ({ onBack }: { onBack: () => void }) => {
 };
 
 /* ─── Profile Panel ─── */
-const ProfilePanel = ({ onBack, username }: { onBack?: () => void; username?: string }) => {
+const ProfilePanel = ({
+  onBack,
+  username,
+  onStartChat,
+}: {
+  onBack?: () => void;
+  username?: string;
+  onStartChat?: (uid: string) => void;
+}) => {
   const lang = useAppLanguage();
   const [showPersonalScanner, setShowPersonalScanner] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
