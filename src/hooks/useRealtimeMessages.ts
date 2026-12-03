@@ -187,6 +187,28 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
           fetchMessages();
         }
       )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "profiles",
+        },
+        (payload) => {
+          const updated = payload.new as DbProfile;
+          if (!updated?.user_id) return;
+          setProfiles((prev) =>
+            prev.map((p) => (p.user_id === updated.user_id ? { ...p, ...updated } : p))
+          );
+          setThreads((prev) =>
+            prev.map((t) =>
+              t.id === updated.user_id
+                ? { ...t, profile: { ...t.profile, ...updated } }
+                : t
+            )
+          );
+        }
+      )
       .subscribe();
 
     // Typing indicator channel
