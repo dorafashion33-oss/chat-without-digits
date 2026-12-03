@@ -416,7 +416,7 @@ const MomentsPanel = ({
               onClick={() => {
                 setViewingMomentId(m.id);
                 setShowViewersList(false);
-                onRecordView(m.id, m.user_id);
+                onRecordView(m.id);
               }}
               className="bz-card p-3 cursor-pointer hover:bg-white active:scale-[0.99] transition-all shadow-[0_3px_0_0_#0a0a0a] touch-manipulation"
             >
@@ -2103,6 +2103,7 @@ const HelpView = ({ onBack }: { onBack: () => void }) => {
 /* ─── Profile Panel ─── */
 const ProfilePanel = ({ onBack, username }: { onBack?: () => void; username?: string }) => {
   const lang = useAppLanguage();
+  const [showPersonalScanner, setShowPersonalScanner] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [displayName, setDisplayName] = useState("");
   const [about, setAbout] = useState("Hey there! I'm using Buzz 💬");
