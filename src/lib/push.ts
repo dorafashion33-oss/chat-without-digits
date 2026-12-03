@@ -49,7 +49,7 @@ export async function enablePush(userId: string): Promise<boolean> {
     if (!sub) {
       sub = await activeReg.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlB64ToUint8Array(VAPID_PUBLIC_KEY),
+        applicationServerKey: urlB64ToUint8Array(VAPID_PUBLIC_KEY) as unknown as BufferSource,
       });
     }
 
