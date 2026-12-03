@@ -1,3 +1,4 @@
+import BuzzQrScannerDialog from "./BuzzQrScannerDialog";
 import buzzLogo from "@/assets/buzz-logo.jpeg";
 import { encryptPairingGrant } from "@/lib/pairingCrypto";
 import { clearAuthSessionPersistence } from "@/lib/authPersistence";
@@ -2281,7 +2282,7 @@ const ProfilePanel = ({ onBack, username }: { onBack?: () => void; username?: st
             </span>
             <span className="text-sm font-bold">{showQR ? "−" : "+"}</span>
           </button>
-                    {showQR && username && (
+                                        {showQR && username && (
             <div className="mt-3 flex flex-col items-center pt-3 border-t-2 border-[#0a0a0a]/15">
               <div className="rounded-2xl border-2 border-[#0a0a0a] bg-white p-3 shadow-[0_3px_0_0_#0a0a0a]">
                 <QRCodeSVG
@@ -2297,9 +2298,25 @@ const ProfilePanel = ({ onBack, username }: { onBack?: () => void; username?: st
                 />
               </div>
               <p className="mt-2 text-[10px] font-mono font-bold text-[#5b5b55]">Scan to chat with @{username}</p>
+              
+              <button
+                type="button"
+                onClick={() => setShowPersonalScanner(true)}
+                className="bz-btn bz-btn-ink w-full py-2 text-xs font-black uppercase mt-3 flex items-center justify-center gap-1.5"
+              >
+                <Camera className="h-4 w-4" /> {tr(lang, "Scan Friend's QR to Chat", "दोस्त का QR स्कैन करके चैट करें")}
+              </button>
             </div>
           )}
         </div>
+
+        <BuzzQrScannerDialog
+          open={showPersonalScanner}
+          onOpenChange={setShowPersonalScanner}
+          onSelectUser={(uid) => {
+            if (onStartChat) onStartChat(uid);
+          }}
+        />
 
         {/* Direct Logout */}
         <button
