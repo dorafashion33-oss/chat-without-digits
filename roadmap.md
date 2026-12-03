@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Fix app viewport clipping, enforce creator-only realtime Moment view stats, make online status foreground-aware and realtime, and add Personal QR scan-to-chat; verify builds and available flows.
+
 - [ ] Add all 12 uploaded collection wallpapers to Chat Themes and verify selection, persistence, and chat rendering.
 
 - [x] Add default Buzz Theme to direct/group chats, separate Chat Themes selector, saved choices, and verify desktop/mobile behavior.

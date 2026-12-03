@@ -6,3 +6,4 @@
 - Direct and group message forwarding share `MessageForwardDialog` so destination selection and message provenance stay consistent across devices.
 - Direct and group chats share an account-scoped ChatThemeProvider and semantic chat-theme CSS tokens; only explicit choices persist locally so navigation and app appearance never reset the selected chat theme.
 - QR login sends per-request ECDH/AES-GCM encrypted session grants over Realtime, while restore is gated by persistent opt-in or the current browser session, so bearer tokens stay private and unchecked logins expire with the browser session.
+- Personal QR scanning and scan-to-chat stay in a dedicated `BuzzQrScannerDialog`, separate from linked-device authorization, so QR actions cannot mix identity lookup with session pairing.
