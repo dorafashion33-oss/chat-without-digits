@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Search, X, MessageSquarePlus, User } from "lucide-react";
+import { Search, X, MessageSquarePlus, User, QrCode } from "lucide-react";
 import type { DbProfile } from "@/hooks/useRealtimeMessages";
-
+import BuzzQrScannerDialog from "./BuzzQrScannerDialog";
 interface NewChatDialogProps {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -20,6 +20,7 @@ const NewChatDialog = ({
   onSelectUser,
 }: NewChatDialogProps) => {
   const [search, setSearch] = useState("");
+  const [showScanner, setShowScanner] = useState(false);
 
   // Agar explicitly open false hai toh render mat karo
   if (open === false) return null;
@@ -68,10 +69,10 @@ const NewChatDialog = ({
             <X className="h-4 w-4" />
           </button>
         </div>
-
-        {/* Search Bar */}
-        <div className="p-3 border-b-2 border-[#0a0a0a]/15 bg-[#fffbec]">
-          <div className="flex items-center gap-2 rounded-xl border-2 border-[#0a0a0a] bg-white px-3 py-2 shadow-[0_2px_0_0_#0a0a0a]">
+        
+         {/* Search Bar + QR Scan Button */}
+        <div className="p-3 border-b-2 border-[#0a0a0a]/15 bg-[#fffbec] flex items-center gap-2">
+          <div className="flex flex-1 items-center gap-2 rounded-xl border-2 border-[#0a0a0a] bg-white px-3 py-2 shadow-[0_2px_0_0_#0a0a0a]">
             <Search className="h-4 w-4 text-[#0a0a0a]/60 flex-shrink-0" />
             <input
               type="text"
@@ -82,7 +83,23 @@ const NewChatDialog = ({
               autoFocus
             />
           </div>
+          <button
+            type="button"
+            onClick={() => setShowScanner(true)}
+            title="Scan QR Code"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border-2 border-[#0a0a0a] bg-[#FFF6B8] text-[#0a0a0a] hover:bg-yellow-200 shadow-[0_2px_0_0_#0a0a0a] active:translate-y-0.5 text-xs font-black transition-all flex-shrink-0"
+          >
+            <QrCode className="h-4 w-4" />
+            <span className="hidden sm:inline">Scan QR</span>
+          </button>
         </div>
+
+        <BuzzQrScannerDialog
+          open={showScanner}
+          onOpenChange={setShowScanner}
+          profiles={profiles}
+          onSelectUser={handleSelect}
+        />
 
         {/* Users List */}
         <div className="max-h-[320px] overflow-y-auto p-2 space-y-1.5 bz-grid-paper">
