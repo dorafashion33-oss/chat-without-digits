@@ -64,18 +64,21 @@ const GroupChatWindow = ({
     loadData();
   }, [loadData]);
 
-  useEffect(() => {
+   useEffect(() => {
     const isNew = prevGroupIdRef.current !== group.id;
     prevGroupIdRef.current = group.id;
     if (isNew) {
       if (messagesContainerRef.current) {
         messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
-      } else {
-        messagesEndRef.current?.scrollIntoView({ behavior: "instant" as ScrollBehavior });
       }
     } else {
       requestAnimationFrame(() => {
-        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+        if (messagesContainerRef.current) {
+          messagesContainerRef.current.scrollTo({
+            top: messagesContainerRef.current.scrollHeight,
+            behavior: "smooth",
+          });
+        }
       });
     }
   }, [group.id, messages.length]);
