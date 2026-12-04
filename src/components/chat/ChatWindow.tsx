@@ -234,16 +234,23 @@ const ChatWindow = ({
 
             <div>
               <h2 className="text-sm font-black text-[#0a0a0a] leading-tight group-hover:underline">@{displayName}</h2>
-              {thread.profile?.is_online ? (
-                <p className="text-[11px] font-bold text-emerald-600 flex items-center gap-1 transition-all duration-300">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  online
-                </p>
-              ) : (
-                <p className="text-[10px] font-medium text-[#71716e] transition-all duration-300">
-                  {formatLastSeen(thread.profile?.last_seen)}
-                </p>
-              )}
+              {(() => {
+                const isFresh = thread.profile?.last_seen
+                  ? Date.now() - new Date(thread.profile.last_seen).getTime() < 90000
+                  : false;
+                const isUserOnline = Boolean(thread.profile?.is_online && isFresh);
+
+                return isUserOnline ? (
+                  <p className="text-[11px] font-bold text-emerald-600 flex items-center gap-1 transition-all duration-300">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    online
+                  </p>
+                ) : (
+                  <p className="text-[10px] font-medium text-[#71716e] transition-all duration-300">
+                    {formatLastSeen(thread.profile?.last_seen)}
+                  </p>
+                );
+              })()}
             </div>
           </button>
         </div>
