@@ -256,17 +256,28 @@ const MomentsPanel = ({
 
   const handlePost = async () => {
     if (!newText.trim() && !mediaFile) return;
-    setPosting(true);
-    const ok = await onPostMoment(newText, mediaFile || undefined);
-    if (ok) {
-      setNewText("");
-      setMediaFile(null);
-      if (mediaPreviewUrl) URL.revokeObjectURL(mediaPreviewUrl);
-      setMediaPreviewUrl(null);
-      setIsEditorOpen(false);
-      toast.success(tr(lang, "Moment shared! Disappears in 24 hours ⏱️", "मोमेंट शेयर हो गया! 24 घंटे में हट जाएगा ⏱️"));
+
+    // 1. INSTANT 0ms: Editor dialog turant band karein (No freezing)
+    const textSnapshot = newText;
+    const fileSnapshot = mediaFile;
+    setNewText("");
+    setMediaFile(null);
+    if (mediaPreviewUrl) URL.revokeObjectURL(mediaPreviewUrl);
+    setMediaPreviewUrl(null);
+    setIsEditorOpen(false);
+
+    // 2. WhatsApp-style Background Upload Toast
+    toast.info(tr(lang, "Uploading story in background... ⏳", "स्टोरी बैकग्राउंड में अपलोड हो रही है... ⏳"));
+
+    // 3. Background process
+    try {
+      const ok = await onPostMoment(textSnapshot, fileSnapshot || undefined);
+      if (ok) {
+        toast.success(tr(lang, "Story posted! Disappears in 24 hours ⏱️", "स्टोरी अपलोड हो गई! 24 घंटे में हट जाएगी ⏱️"));
+      }
+    } catch {
+      toast.error(tr(lang, "Upload failed. Try again.", "अपलोड असफल रहा। दोबारा कोशिश करें।"));
     }
-    setPosting(false);
   };
 
   return (
@@ -2112,9 +2123,16 @@ const ProfilePanel = ({
 }) => {
   const lang = useAppLanguage();
   const [showPersonalScanner, setShowPersonalScanner] = useState(false);
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [displayName, setDisplayName] = useState("");
-  const [about, setAbout] = useState("Hey there! I'm using Buzz 💬");
+  // 0ms Instant Cache Init
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(() => {
+    return localStorage.getItem("buzz:profile-avatar") || null;
+  });
+  const [displayName, setDisplayName] = useState(() => {
+    return localStorage.getItem("buzz:profile-display-name") || "";
+  });
+  const [about, setAbout] = useState(() => {
+    return localStorage.getItem("buzz:profile-about") || "Hey there! I'm using Buzz 💬";
+  });
   const [editingAbout, setEditingAbout] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -2139,7 +2157,12 @@ const ProfilePanel = ({
       } = supabase.storage.from("avatars").getPublicUrl(filePath);
       const urlWithCache = `${publicUrl}?t=${Date.now()}`;
       await supabase.from("profiles").update({ avatar_url: urlWithCache }).eq("user_id", user.id);
+
+      // Instant local persistence
       setAvatarUrl(urlWithCache);
+      localStorage.setItem("buzz:profile-avatar", urlWithCache);
+      localStorage.setItem(`buzz:profile-avatar-${user.id}`, urlWithCache);
+
       toast.success(tr(lang, "Avatar updated! 🎉", "प्रोफ़ाइल फ़ोटो अपडेट हो गई! 🎉"));
     } catch (err: any) {
       toast.error(err.message || "Upload failed");
@@ -2177,9 +2200,19 @@ const ProfilePanel = ({
       } = await supabase.auth.getUser();
       if (user) {
         const { data } = await supabase.from("profiles").select("avatar_url, about, display_name").eq("user_id", user.id).maybeSingle();
-        if (data?.avatar_url) setAvatarUrl(data.avatar_url);
-        if (data?.about) setAbout(data.about);
-        if (data?.display_name) setDisplayName(data.display_name);
+        if (data?.avatar_url) {
+          setAvatarUrl(data.avatar_url);
+          localStorage.setItem("buzz:profile-avatar", data.avatar_url);
+          localStorage.setItem(`buzz:profile-avatar-${user.id}`, data.avatar_url);
+        }
+        if (data?.about) {
+          setAbout(data.about);
+          localStorage.setItem("buzz:profile-about", data.about);
+        }
+        if (data?.display_name) {
+          setDisplayName(data.display_name);
+          localStorage.setItem("buzz:profile-display-name", data.display_name);
+        }
       }
     })();
   }, []);
