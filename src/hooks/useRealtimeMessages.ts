@@ -319,9 +319,36 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
   }, [currentUserId, fetchMessages]);
 
   const deleteMessage = useCallback(
-    async (messageId: string) => {
+    (messageId: string) => {
       if (!currentUserId) return;
-      await supabase.from("messages").delete().eq("id", messageId).eq("sender_id", currentUserId);
+
+      // 1. INSTANT 0ms OPTIMISTIC UI: Screen se turant hatayein
+      setThreads((prev) =>
+        prev.map((t) => ({
+          ...t,
+          messages: t.messages.filter((m) => m.id !== messageId),
+        }))
+      );
+
+      // 2. Local storage cache se turant hatayein
+      try {
+        const k = cacheKey(currentUserId);
+        const cached = JSON.parse(localStorage.getItem(k) || "null");
+        if (cached?.messages) {
+          cached.messages = cached.messages.filter((m: DbMessage) => m.id !== messageId);
+          localStorage.setItem(k, JSON.stringify(cached));
+        }
+      } catch {}
+
+      // 3. Background server delete (UI ko block kiye bina)
+      supabase
+        .from("messages")
+        .delete()
+        .eq("id", messageId)
+        .eq("sender_id", currentUserId)
+        .then(({ error }) => {
+          if (error) console.error("Background delete message error:", error);
+        });
     },
     [currentUserId]
   );
@@ -359,19 +386,22 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
     [currentUserId]
   );
 
-  // WhatsApp-Style Clear Chat (अंदर के सारे मैसेज हटाना)
+  // WhatsApp-Style Clear Chat (0ms Instant Local-First)
   const clearChat = useCallback(
-    async (otherUserId: string) => {
+    (otherUserId: string) => {
       if (!currentUserId) return;
-      try {
-        // 1. Delete sent messages from DB
-        await supabase
-          .from("messages")
-          .delete()
-          .eq("sender_id", currentUserId)
-          .eq("receiver_id", otherUserId);
 
-        // 2. Clear from local storage cache
+      // 1. INSTANT 0ms: Memory state turant khali karein
+      setThreads((prev) =>
+        prev.map((t) =>
+          t.id === otherUserId
+            ? { ...t, messages: [], lastMessage: "Chat cleared", unreadCount: 0 }
+            : t
+        )
+      );
+
+      // 2. INSTANT 0ms: LocalStorage cache se saaf karein
+      try {
         const k = cacheKey(currentUserId);
         const cached = JSON.parse(localStorage.getItem(k) || "null");
         if (cached?.messages) {
@@ -380,27 +410,30 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
           );
           localStorage.setItem(k, JSON.stringify(cached));
         }
+      } catch {}
 
-        // 3. Clear in-memory messages for this thread
-        setThreads((prev) =>
-          prev.map((t) =>
-            t.id === otherUserId
-              ? { ...t, messages: [], lastMessage: "Chat cleared", unreadCount: 0 }
-              : t
-          )
-        );
-      } catch (e) {
-        console.error("Failed to clear chat:", e);
-      }
+      // 3. Background server delete (0ms wait)
+      supabase
+        .from("messages")
+        .delete()
+        .eq("sender_id", currentUserId)
+        .eq("receiver_id", otherUserId)
+        .then(({ error }) => {
+          if (error) console.error("Background clear chat error:", error);
+        });
     },
     [currentUserId]
   );
 
-  // WhatsApp-Style Delete Chat (पूरी चैट को लिस्ट से हटाना)
+  // WhatsApp-Style Delete Chat (0ms Instant Local-First)
   const deleteChat = useCallback(
-    async (otherUserId: string) => {
+    (otherUserId: string) => {
       if (!currentUserId) return;
-      await clearChat(otherUserId);
+
+      // 1. INSTANT 0ms: Thread ko screen se turant gayab karein
+      setThreads((prev) => prev.filter((t) => t.id !== otherUserId));
+
+      // 2. INSTANT 0ms: Deleted chats list me turant save karein
       const delKey = `buzz:deleted-chats-${currentUserId}`;
       try {
         const deleted = JSON.parse(localStorage.getItem(delKey) || "[]");
@@ -408,7 +441,9 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
           localStorage.setItem(delKey, JSON.stringify([...deleted, otherUserId]));
         }
       } catch {}
-      setThreads((prev) => prev.filter((t) => t.id !== otherUserId));
+
+      // 3. Clear chat background me chalaein
+      clearChat(otherUserId);
     },
     [currentUserId, clearChat]
   );
