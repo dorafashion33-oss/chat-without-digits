@@ -243,7 +243,10 @@ const ChatSidebar = ({
                     </div>
                   </div>
                   {t.profile?.is_online && (
-                    <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border border-[#0a0a0a] bg-emerald-500" />
+                    <span className="absolute bottom-0 right-0 flex h-3.5 w-3.5 items-center justify-center">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                      <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500 border border-[#0a0a0a]" />
+                    </span>
                   )}
                 </div>
 
