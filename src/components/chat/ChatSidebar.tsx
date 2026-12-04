@@ -242,12 +242,18 @@ const ChatSidebar = ({
                       {name.slice(0, 2).toUpperCase()}
                     </div>
                   </div>
-                  {t.profile?.is_online && (
-                    <span className="absolute bottom-0 right-0 flex h-3.5 w-3.5 items-center justify-center">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                      <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500 border border-[#0a0a0a]" />
-                    </span>
-                  )}
+                
+                  {(() => {
+                    const isFresh = t.profile?.last_seen
+                      ? Date.now() - new Date(t.profile.last_seen).getTime() < 90000
+                      : false;
+                    return Boolean(t.profile?.is_online && isFresh) ? (
+                      <span className="absolute bottom-0 right-0 flex h-3.5 w-3.5 items-center justify-center">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                        <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500 border border-[#0a0a0a]" />
+                      </span>
+                    ) : null;
+                  })()}
                 </div>
 
                 <div className="min-w-0 flex-1">
