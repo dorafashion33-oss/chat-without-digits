@@ -568,3 +568,77 @@
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='10' viewBox='0 0 40 10'%3E%3Cpath d='M0 5 Q5 0 10 5 T20 5 T30 5 T40 5' fill='none' stroke='%238B5CF6' stroke-width='4'/%3E%3C/svg%3E") 0 100% / 40px 10px repeat-x;
   padding-bottom: 6px;
 }
+
+:root {
+  --guest-story-midnight-start: 267 74% 16%;
+  --guest-story-midnight-end: 319 78% 34%;
+  --guest-story-midnight-accent: 309 100% 78%;
+  --guest-story-midnight-foreground: 0 0% 100%;
+  --guest-story-midnight-panel: 0 0% 100%;
+  --guest-story-vibe-start: 51 100% 61%;
+  --guest-story-vibe-end: 34 100% 58%;
+  --guest-story-vibe-accent: 205 82% 32%;
+  --guest-story-vibe-foreground: 224 39% 13%;
+  --guest-story-vibe-panel: 224 39% 13%;
+  --guest-story-roast-start: 8 86% 47%;
+  --guest-story-roast-end: 340 78% 42%;
+  --guest-story-roast-accent: 49 100% 68%;
+  --guest-story-roast-foreground: 0 0% 100%;
+  --guest-story-roast-panel: 0 0% 100%;
+  --guest-story-ama-start: 200 67% 93%;
+  --guest-story-ama-end: 143 44% 88%;
+  --guest-story-ama-accent: 24 92% 49%;
+  --guest-story-ama-foreground: 214 36% 17%;
+  --guest-story-ama-panel: 0 0% 100%;
+}
+
+.guest-story-preview {
+  color: hsl(var(--guest-story-foreground));
+  background: linear-gradient(155deg, hsl(var(--guest-story-start)), hsl(var(--guest-story-end)));
+}
+
+.guest-story-preview--midnight {
+  --guest-story-start: var(--guest-story-midnight-start);
+  --guest-story-end: var(--guest-story-midnight-end);
+  --guest-story-accent: var(--guest-story-midnight-accent);
+  --guest-story-foreground: var(--guest-story-midnight-foreground);
+  --guest-story-panel: var(--guest-story-midnight-panel);
+}
+
+.guest-story-preview--vibe {
+  --guest-story-start: var(--guest-story-vibe-start);
+  --guest-story-end: var(--guest-story-vibe-end);
+  --guest-story-accent: var(--guest-story-vibe-accent);
+  --guest-story-foreground: var(--guest-story-vibe-foreground);
+  --guest-story-panel: var(--guest-story-vibe-panel);
+}
+
+.guest-story-preview--roast {
+  --guest-story-start: var(--guest-story-roast-start);
+  --guest-story-end: var(--guest-story-roast-end);
+  --guest-story-accent: var(--guest-story-roast-accent);
+  --guest-story-foreground: var(--guest-story-roast-foreground);
+  --guest-story-panel: var(--guest-story-roast-panel);
+}
+
+.guest-story-preview--ama {
+  --guest-story-start: var(--guest-story-ama-start);
+  --guest-story-end: var(--guest-story-ama-end);
+  --guest-story-accent: var(--guest-story-ama-accent);
+  --guest-story-foreground: var(--guest-story-ama-foreground);
+  --guest-story-panel: var(--guest-story-ama-panel);
+}
+
+.guest-story-preview__accent {
+  color: hsl(var(--guest-story-accent));
+}
+
+.guest-story-preview__panel {
+  background-color: hsl(var(--guest-story-panel) / 0.16);
+  border-color: hsl(var(--guest-story-panel) / 0.36);
+}
+
+.guest-story-preview__brand {
+  color: hsl(var(--guest-story-accent));
+  border-color: hsl(var(--guest-story-accent) / 0.65);
+}

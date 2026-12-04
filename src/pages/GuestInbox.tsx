@@ -2,24 +2,204 @@ import buzzLogo from "@/assets/buzz-logo.jpeg";
 import { useEffect, useRef, useState } from "react";
 import { 
   ArrowLeft, Copy, Send, Ghost, QrCode, Search, Check, 
-  Sparkles, X, Share2, Shuffle, MessageCircle, ShieldCheck, Heart 
+  X, Share2, Shuffle, ShieldCheck, Download 
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { MessageText } from "@/components/chat/GhostVoiceBubble";
+import { Button } from "@/components/ui/button";
 
 type Thread = { id: string; nickname: string; last_at: string };
 type Msg = { id: string; thread_id: string; from_guest: boolean; text: string; created_at: string };
 
-const VIRAL_PROMPTS = [
-  "Send me anonymous confessions & secret thoughts 💭",
-  "Be honest, what was your first impression of me? 👀",
-  "Drop one secret you never had the guts to tell me 🤫",
-  "Rate my vibe from 1 to 10 honestly 🔥",
-  "Ask me anything, I promise to answer on my status! 💬",
-  "What is one thing I should change about myself? 🤔",
+type StoryTemplateId = "midnight" | "vibe" | "roast" | "ama";
+type StoryTemplate = {
+  id: StoryTemplateId;
+  name: string;
+  emoji: string;
+  kicker: string;
+  headline: string;
+  prompt: string;
+  options?: string[];
+  footer: string;
+};
+
+const STORY_TEMPLATES: StoryTemplate[] = [
+  {
+    id: "midnight",
+    name: "Midnight Secret",
+    emoji: "🌙",
+    kicker: "THE CONFESSION BOX",
+    headline: "Tell me a secret you have never said out loud.",
+    prompt: "A thought, a confession, or a secret crush? Leave me a note.",
+    footer: "DROP A NOTE IN MY GUEST CHAT",
+  },
+  {
+    id: "vibe",
+    name: "Vibe Check",
+    emoji: "🎯",
+    kicker: "FIRST IMPRESSION?",
+    headline: "Rate my energy.",
+    prompt: "Pick a prompt and tell me what you really think.",
+    options: ["FIRST IMPRESSION", "GREEN FLAG", "CRUSH?", "UNSAID THOUGHT"],
+    footer: "YOUR VIBE CHECK STARTS HERE",
+  },
+  {
+    id: "roast",
+    name: "Roast Me",
+    emoji: "🌶️",
+    kicker: "FRIENDLY FIRE ONLY",
+    headline: "Roast me or name one harmless red flag.",
+    prompt: "Keep it playful. I promise to take the joke in good spirit.",
+    footer: "SPILL A PLAYFUL HOT TAKE",
+  },
+  {
+    id: "ama",
+    name: "Desi AMA",
+    emoji: "💬",
+    kicker: "ASK ME ANYTHING",
+    headline: "Dil mein sawaal hai? Poochh lo.",
+    prompt: "Ask me something honestly. No username needed to send a note.",
+    footer: "OPEN MY BUZZ GUEST CHAT",
+  },
 ];
+
+const STORY_THEME_TOKENS: Record<StoryTemplateId, { start: string; end: string; accent: string; foreground: string; panel: string }> = {
+  midnight: { start: "--guest-story-midnight-start", end: "--guest-story-midnight-end", accent: "--guest-story-midnight-accent", foreground: "--guest-story-midnight-foreground", panel: "--guest-story-midnight-panel" },
+  vibe: { start: "--guest-story-vibe-start", end: "--guest-story-vibe-end", accent: "--guest-story-vibe-accent", foreground: "--guest-story-vibe-foreground", panel: "--guest-story-vibe-panel" },
+  roast: { start: "--guest-story-roast-start", end: "--guest-story-roast-end", accent: "--guest-story-roast-accent", foreground: "--guest-story-roast-foreground", panel: "--guest-story-roast-panel" },
+  ama: { start: "--guest-story-ama-start", end: "--guest-story-ama-end", accent: "--guest-story-ama-accent", foreground: "--guest-story-ama-foreground", panel: "--guest-story-ama-panel" },
+};
+
+function storyColor(token: string, alpha?: number) {
+  const value = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+  if (!value) throw new Error(`Missing story color token: ${token}`);
+  return alpha === undefined ? `hsl(${value})` : `hsl(${value} / ${alpha})`;
+}
+
+function drawRoundedBox(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, radius: number) {
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + width, y, x + width, y + height, radius);
+  ctx.arcTo(x + width, y + height, x, y + height, radius);
+  ctx.arcTo(x, y + height, x, y, radius);
+  ctx.arcTo(x, y, x + width, y, radius);
+  ctx.closePath();
+}
+
+function drawWrappedText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, lineHeight: number, maxLines: number) {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(/\s+/)) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (line && ctx.measureText(candidate).width > maxWidth) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = candidate;
+    }
+  }
+  if (line) lines.push(line);
+  lines.slice(0, maxLines).forEach((entry, index) => ctx.fillText(entry, x, y + index * lineHeight));
+}
+
+function createStoryImage(template: StoryTemplate, username: string, guestLink: string): Promise<Blob> {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1080;
+  canvas.height = 1920;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return Promise.reject(new Error("Canvas is unavailable"));
+
+  const tokens = STORY_THEME_TOKENS[template.id];
+  const gradient = ctx.createLinearGradient(80, 80, 1000, 1840);
+  gradient.addColorStop(0, storyColor(tokens.start));
+  gradient.addColorStop(1, storyColor(tokens.end));
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  if (template.id === "vibe") {
+    ctx.save();
+    ctx.globalAlpha = 0.14;
+    ctx.strokeStyle = storyColor(tokens.accent);
+    ctx.lineWidth = 12;
+    for (let offset = -canvas.height; offset < canvas.width; offset += 120) {
+      ctx.beginPath();
+      ctx.moveTo(offset, 0);
+      ctx.lineTo(offset + canvas.height, canvas.height);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  drawRoundedBox(ctx, 58, 58, 964, 1804, 44);
+  ctx.fillStyle = storyColor(tokens.panel, 0.12);
+  ctx.fill();
+  ctx.strokeStyle = storyColor(tokens.foreground, 0.34);
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  const left = 128;
+  const foreground = storyColor(tokens.foreground);
+  ctx.fillStyle = storyColor(tokens.accent);
+  ctx.font = "700 28px Arial, sans-serif";
+  ctx.fillText("BUZZ  /  GUEST CHAT", left, 180);
+  ctx.fillStyle = foreground;
+  ctx.font = "600 28px Arial, sans-serif";
+  ctx.fillText(`@${username || "yourname"}`, left, 236);
+
+  ctx.fillStyle = storyColor(tokens.accent);
+  ctx.font = "800 30px Arial, sans-serif";
+  ctx.fillText(template.kicker, left, 430);
+  ctx.fillStyle = foreground;
+  ctx.font = "900 78px Arial, sans-serif";
+  drawWrappedText(ctx, template.headline, left, 560, 820, 98, 3);
+
+  ctx.globalAlpha = 0.88;
+  ctx.fillStyle = foreground;
+  ctx.font = "500 40px Arial, sans-serif";
+  drawWrappedText(ctx, template.prompt, left, 900, 820, 58, 4);
+  ctx.globalAlpha = 1;
+
+  if (template.options) {
+    template.options.forEach((option, index) => {
+      const column = index % 2;
+      const row = Math.floor(index / 2);
+      const x = left + column * 420;
+      const y = 1240 + row * 104;
+      drawRoundedBox(ctx, x, y, 390, 70, 18);
+      ctx.fillStyle = storyColor(tokens.panel, 0.18);
+      ctx.fill();
+      ctx.strokeStyle = storyColor(tokens.foreground, 0.28);
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = foreground;
+      ctx.font = "700 22px Arial, sans-serif";
+      ctx.fillText(option, x + 20, y + 44, 350);
+    });
+  }
+
+  ctx.strokeStyle = storyColor(tokens.foreground, 0.3);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(left, 1580);
+  ctx.lineTo(952, 1580);
+  ctx.stroke();
+  ctx.fillStyle = storyColor(tokens.accent);
+  ctx.font = "800 28px Arial, sans-serif";
+  ctx.fillText(template.footer, left, 1650, 820);
+  ctx.fillStyle = foreground;
+  ctx.font = "600 24px Arial, sans-serif";
+  ctx.fillText(guestLink.replace(/^https:\/\//, ""), left, 1720, 820);
+  ctx.globalAlpha = 0.72;
+  ctx.font = "500 22px Arial, sans-serif";
+  ctx.fillText("Leave a note. Start a conversation.", left, 1780);
+  ctx.globalAlpha = 1;
+
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not create the story image")), "image/png");
+  });
+}
 
 const MYSTERY_BADGES: Record<string, { label: string; bg: string; text: string }> = {
   "Secret Admirer": { label: "❤️ Admirer", bg: "bg-rose-100", text: "text-rose-700" },
@@ -38,7 +218,7 @@ export default function GuestInbox() {
   const [text, setText] = useState("");
   const [copied, setCopied] = useState(false);
   const [showQRModal, setShowQRModal] = useState(false);
-  const [promptIdx, setPromptIdx] = useState(0);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<StoryTemplateId>("midnight");
 
   const activeRef = useRef<string | null>(null);
   activeRef.current = active;
@@ -80,23 +260,48 @@ export default function GuestInbox() {
   }, [active]);
 
   const guestLink = `https://buzzofficial.vercel.app/c/${username}`;
-  const currentPrompt = VIRAL_PROMPTS[promptIdx];
+  const activeTemplate = STORY_TEMPLATES.find((template) => template.id === selectedTemplateId) ?? STORY_TEMPLATES[0];
 
   const shufflePrompt = () => {
-    setPromptIdx((prev) => (prev + 1) % VIRAL_PROMPTS.length);
+    setSelectedTemplateId((current) => {
+      const currentIndex = STORY_TEMPLATES.findIndex((template) => template.id === current);
+      return STORY_TEMPLATES[(currentIndex + 1) % STORY_TEMPLATES.length].id;
+    });
   };
 
-  const copyGuestLink = () => {
-    navigator.clipboard.writeText(guestLink);
-    setCopied(true);
-    toast.success("Confession link copied! Paste on WhatsApp Status or Insta Bio 🔥");
-    setTimeout(() => setCopied(false), 2000);
+  const copyGuestLink = async () => {
+    try {
+      await navigator.clipboard.writeText(guestLink);
+      setCopied(true);
+      toast.success("Guest Chat link copied.");
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error("Link copy nahi ho saka. Dobara try karein.");
+    }
   };
 
   const shareToWhatsApp = () => {
-    const shareText = `${currentPrompt}\n\n👉 Send me an anonymous confession here:\n${guestLink}\n\n(Zero login needed · 100% anonymous)`;
+    const shareText = `${activeTemplate.headline}\n${activeTemplate.prompt}\n\nMera Buzz Guest Chat:\n${guestLink}\n\nLink kholkar apna message bhejein.`;
     const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`;
     window.open(waUrl, "_blank");
+  };
+
+  const downloadStoryImage = async () => {
+    try {
+      const blob = await createStoryImage(activeTemplate, username, guestLink);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const safeUsername = username.toLowerCase().replace(/[^a-z0-9_-]/g, "") || "buzz";
+      link.href = url;
+      link.download = `buzz-${safeUsername}-${activeTemplate.id}-story.png`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success("Story image save ho gayi.");
+    } catch {
+      toast.error("Story image ban nahi paayi. Dobara try karein.");
+    }
   };
 
   const reply = async () => {
@@ -186,41 +391,71 @@ export default function GuestInbox() {
             active ? "hidden md:flex" : "flex"
           } w-full md:w-80 lg:w-96 flex-col border-r-2 border-[#0a0a0a] bg-[#FAF9F6]`}
         >
-          {/* NGL Story Sticker Card */}
-          <div className="p-3.5 border-b-2 border-[#0a0a0a] bg-gradient-to-b from-purple-50/80 to-white">
-            <div className="rounded-2xl border-2 border-[#0a0a0a] bg-gradient-to-tr from-[#7C3AED] via-[#C026D3] to-[#F59E0B] p-4 text-white shadow-[0_4px_0_0_#0a0a0a] relative overflow-hidden">
-              <div className="flex items-center justify-between text-[11px] font-bold text-white/90 mb-1">
-                <span className="flex items-center gap-1">
-                  <Ghost className="h-3.5 w-3.5" /> @{username || "you"}
-                </span>
-                <button 
-                  onClick={shufflePrompt}
-                  className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-bold backdrop-blur-xs hover:bg-white/30"
-                  title="Shuffle question"
-                >
-                  <Shuffle className="h-3 w-3" /> Shuffle
-                </button>
+          {/* Viral Guest Chat story templates */}
+          <div className="border-b border-border bg-background p-3">
+            <div className="rounded-lg border border-border bg-card p-3 shadow-sm">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-card-foreground">Guest Story Studio</p>
+                  <p className="truncate text-[10px] text-muted-foreground">@{username || "you"}</p>
+                </div>
+                <Button type="button" variant="ghost" size="sm" className="h-8 shrink-0 px-2" onClick={shufflePrompt} title="Next story style">
+                  <Shuffle className="h-3.5 w-3.5" />
+                  <span className="text-[10px]">Next</span>
+                </Button>
               </div>
 
-              <p className="text-sm font-extrabold tracking-tight text-white mt-1 leading-snug drop-shadow-sm">
-                "{currentPrompt}"
-              </p>
+              <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Choose a story template">
+                {STORY_TEMPLATES.map((template) => (
+                  <Button
+                    key={template.id}
+                    type="button"
+                    size="sm"
+                    variant={selectedTemplateId === template.id ? "default" : "outline"}
+                    aria-pressed={selectedTemplateId === template.id}
+                    onClick={() => setSelectedTemplateId(template.id)}
+                    className="h-auto min-h-9 justify-start whitespace-normal px-2 py-1.5 text-left text-[10px] leading-tight"
+                  >
+                    <span aria-hidden="true">{template.emoji}</span>
+                    <span>{template.name}</span>
+                  </Button>
+                ))}
+              </div>
 
-              <div className="mt-3 flex gap-2">
-                <button
-                  onClick={copyGuestLink}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border-2 border-[#0a0a0a] bg-white py-1.5 text-xs font-black text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a] hover:bg-[#FAF9F6]"
-                >
-                  {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-                  <span>{copied ? "Copied!" : "Copy Link"}</span>
-                </button>
-                <button
-                  onClick={shareToWhatsApp}
-                  className="inline-flex items-center justify-center rounded-xl border-2 border-[#0a0a0a] bg-[#25D366] px-3 py-1.5 text-xs font-black text-white shadow-[0_2px_0_0_#0a0a0a] hover:brightness-105"
-                  title="Share to WhatsApp Status"
-                >
-                  <Share2 className="h-3.5 w-3.5" />
-                </button>
+              <div className={`guest-story-preview guest-story-preview--${activeTemplate.id} mx-auto mt-3 flex aspect-[9/16] w-full max-w-[170px] flex-col justify-between rounded-xl p-3`}>
+                <div>
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="guest-story-preview__brand rounded-full border px-1.5 py-0.5 text-[8px] font-black">BUZZ · GUEST CHAT</span>
+                    <span className="truncate text-[9px] font-semibold">@{username || "you"}</span>
+                  </div>
+                  <p className="guest-story-preview__accent mt-4 text-[9px] font-black uppercase">{activeTemplate.kicker}</p>
+                  <h2 className="mt-1 text-[17px] font-black leading-tight">{activeTemplate.headline}</h2>
+                  <p className="mt-2 text-[10px] leading-snug opacity-90">{activeTemplate.prompt}</p>
+                  {activeTemplate.options && (
+                    <div className="mt-3 grid grid-cols-2 gap-1">
+                      {activeTemplate.options.map((option) => (
+                        <span key={option} className="guest-story-preview__panel truncate rounded-md border px-1 py-1 text-center text-[7px] font-bold">{option}</span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="guest-story-preview__panel rounded-lg border p-2">
+                  <p className="guest-story-preview__accent text-[8px] font-black">{activeTemplate.footer}</p>
+                  <p className="mt-1 break-all text-[8px] font-semibold">buzzofficial.vercel.app/c/{username || "you"}</p>
+                </div>
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <Button type="button" variant="secondary" size="sm" className="h-9 text-[10px]" onClick={downloadStoryImage}>
+                  <Download className="h-3.5 w-3.5" /> Save image
+                </Button>
+                <Button type="button" variant="default" size="sm" className="h-9 text-[10px]" onClick={shareToWhatsApp}>
+                  <Share2 className="h-3.5 w-3.5" /> WhatsApp
+                </Button>
+                <Button type="button" variant="ghost" size="sm" className="col-span-2 h-8 text-[10px]" onClick={copyGuestLink}>
+                  {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copied ? "Link copied" : "Copy Guest Chat link"}
+                </Button>
               </div>
             </div>
           </div>

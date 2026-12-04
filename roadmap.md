@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Add four Guest Chat viral story templates with downloadable story images and verify the share flow.
+
 - [ ] Fix app viewport clipping, enforce creator-only realtime Moment view stats, make online status foreground-aware and realtime, and add Personal QR scan-to-chat; verify builds and available flows.
 
 - [ ] Add all 12 uploaded collection wallpapers to Chat Themes and verify selection, persistence, and chat rendering.
