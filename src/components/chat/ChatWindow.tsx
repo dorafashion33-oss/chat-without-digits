@@ -224,16 +224,26 @@ const ChatWindow = ({
                   {initials}
                 </div>
               </div>
-              {thread.profile?.is_online && (
-                <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border border-[#0a0a0a] bg-emerald-500" />
-              )}
+              {thread.profile?.is_online ? (
+                <span className="absolute -bottom-0.5 -right-0.5 flex h-3.5 w-3.5 items-center justify-center">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500 border-2 border-[#0a0a0a]" />
+                </span>
+              ) : null}
             </div>
 
             <div>
               <h2 className="text-sm font-black text-[#0a0a0a] leading-tight group-hover:underline">@{displayName}</h2>
-              <p className="text-[10px] font-mono font-bold text-[#5b5b55]">
-                {thread.profile?.is_online ? "● ONLINE" : "OFFLINE"}
-              </p>
+              {thread.profile?.is_online ? (
+                <p className="text-[11px] font-bold text-emerald-600 flex items-center gap-1 transition-all duration-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  online
+                </p>
+              ) : (
+                <p className="text-[10px] font-medium text-[#71716e] transition-all duration-300">
+                  {formatLastSeen(thread.profile?.last_seen)}
+                </p>
+              )}
             </div>
           </button>
         </div>
@@ -513,5 +523,23 @@ const ChatWindow = ({
     </div>
   );
 };
+
+function formatLastSeen(lastSeenIso?: string | null): string {
+  if (!lastSeenIso) return "offline";
+  const date = new Date(lastSeenIso);
+  if (isNaN(date.getTime())) return "offline";
+
+  const now = new Date();
+  const isToday = date.toDateString() === now.toDateString();
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  const isYesterday = date.toDateString() === yesterday.toDateString();
+
+  const timeStr = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+  if (isToday) return `last seen today at ${timeStr}`;
+  if (isYesterday) return `last seen yesterday at ${timeStr}`;
+  return `last seen ${date.toLocaleDateString([], { day: "numeric", month: "short" })} at ${timeStr}`;
+}
 
 export default ChatWindow;
