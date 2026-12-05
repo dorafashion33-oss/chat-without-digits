@@ -66,6 +66,8 @@ const Index = () => {
     fetchGroupMembers,
     addMember,
     removeMember,
+    updateMemberRole,
+    updateGroupInfo,
     deleteGroup,
     refetch: refetchGroups,
   } = useGroups(currentUserId);
@@ -452,7 +454,7 @@ const Index = () => {
 
         {/* Right panel */}
         <div className={`h-full min-w-0 flex-1 ${isMobileChatOpen ? "block" : "hidden lg:block"}`}>
-          {isStreamsSection && activeGroupId && activeGroup ? (
+           {isStreamsSection && activeGroupId && activeGroup ? (
             <GroupChatWindow
               group={activeGroup}
               currentUserId={session.user.id}
@@ -462,6 +464,8 @@ const Index = () => {
               fetchMembers={fetchGroupMembers}
               onAddMember={addMember}
               onRemoveMember={removeMember}
+              onUpdateMemberRole={updateMemberRole}
+              onUpdateGroupInfo={updateGroupInfo}
               onDeleteGroup={handleDeleteGroup}
               onStartCall={handleStartCall}
               onStartGroupCall={(type) => handleStartGroupCall(activeGroup.id, activeGroup.name, type)}
@@ -469,6 +473,7 @@ const Index = () => {
               onDeleteMessage={deleteGroupMessage}
             />
           ) : isStreamsSection && activeThread ? (
+
             <ChatWindow
               thread={activeThread}
               currentUserId={session.user.id}
