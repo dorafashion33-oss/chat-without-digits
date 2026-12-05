@@ -64,22 +64,25 @@ const GroupChatWindow = ({
     loadData();
   }, [loadData]);
 
-   useEffect(() => {
+  useEffect(() => {
     const isNew = prevGroupIdRef.current !== group.id;
     prevGroupIdRef.current = group.id;
-    if (isNew) {
-      if (messagesContainerRef.current) {
-        messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
+    const scrollToBottom = (smooth = true) => {
+      const container = messagesContainerRef.current;
+      if (!container) return;
+      if (smooth) {
+        container.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
+      } else {
+        container.scrollTop = container.scrollHeight;
       }
+    };
+
+    if (isNew) {
+      scrollToBottom(false);
     } else {
-      requestAnimationFrame(() => {
-        if (messagesContainerRef.current) {
-          messagesContainerRef.current.scrollTo({
-            top: messagesContainerRef.current.scrollHeight,
-            behavior: "smooth",
-          });
-        }
-      });
+      requestAnimationFrame(() => scrollToBottom(true));
+      const timer = setTimeout(() => scrollToBottom(true), 60);
+      return () => clearTimeout(timer);
     }
   }, [group.id, messages.length]);
 
@@ -214,7 +217,7 @@ const GroupChatWindow = ({
         <div aria-hidden="true" className="chat-theme-wallpaper absolute inset-0 pointer-events-none" />
         <div
           ref={messagesContainerRef}
-          className="chat-messages-shell absolute inset-0 z-10 overflow-y-auto px-4 py-4 space-y-3"
+          className="chat-messages-shell absolute inset-0 z-10 h-full w-full overflow-y-auto px-4 py-4 space-y-3"
         >
         <div className="flex justify-center mb-2">
           <span className="inline-block rounded-full border-2 border-[#0a0a0a] bg-[#FFF6B8] px-3 py-1 font-mono text-[10px] font-black text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a]">
