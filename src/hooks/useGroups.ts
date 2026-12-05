@@ -129,15 +129,46 @@ export function useGroups(currentUserId: string | undefined) {
   }, []);
 
   const addMember = useCallback(async (groupId: string, userId: string) => {
-    const { error } = await supabase.from("group_members").insert({ group_id: groupId, user_id: userId });
-    if (error) toast.error("Failed to add member");
-    else toast.success("Member added!");
+    const { error } = await supabase.from("group_members").insert({ group_id: groupId, user_id: userId, role: "member" });
+    if (error) toast.error("Failed to add member: " + error.message);
+    else toast.success("Member added to group! 🎉");
   }, []);
 
   const removeMember = useCallback(async (groupId: string, userId: string) => {
-    await supabase.from("group_members").delete().eq("group_id", groupId).eq("user_id", userId);
-    toast.success("Member removed");
+    const { error } = await supabase.from("group_members").delete().eq("group_id", groupId).eq("user_id", userId);
+    if (error) toast.error("Failed to remove member");
+    else toast.success("Member removed from group");
   }, []);
+
+  const updateMemberRole = useCallback(async (groupId: string, userId: string, role: "admin" | "member") => {
+    const { error } = await supabase
+      .from("group_members")
+      .update({ role })
+      .eq("group_id", groupId)
+      .eq("user_id", userId);
+    if (error) {
+      toast.error("Failed to update role: " + error.message);
+    } else {
+      toast.success(role === "admin" ? "Promoted to Group Admin! ★" : "Dismissed as Admin");
+    }
+  }, []);
+
+  const updateGroupInfo = useCallback(async (groupId: string, name: string, description: string) => {
+    if (!name.trim()) {
+      toast.error("Group name cannot be empty");
+      return;
+    }
+    const { error } = await supabase
+      .from("groups")
+      .update({ name: name.trim(), description: description.trim() || null })
+      .eq("id", groupId);
+    if (error) {
+      toast.error("Failed to update group: " + error.message);
+    } else {
+      toast.success("Group info updated! ✅");
+      fetchGroups();
+    }
+  }, [fetchGroups]);
 
   const deleteGroup = useCallback(async (groupId: string) => {
     await supabase.from("groups").delete().eq("id", groupId);
@@ -147,6 +178,6 @@ export function useGroups(currentUserId: string | undefined) {
 
   return {
     groups, loading, createGroup, fetchGroupMessages, sendGroupMessage, deleteGroupMessage,
-    fetchGroupMembers, addMember, removeMember, deleteGroup, refetch: fetchGroups,
+    fetchGroupMembers, addMember, removeMember, updateMemberRole, updateGroupInfo, deleteGroup, refetch: fetchGroups,
   };
 }
