@@ -7,6 +7,7 @@
 - [ ] Add all 12 uploaded collection wallpapers to Chat Themes and verify selection, persistence, and chat rendering.
 
 - [x] Add default Buzz Theme to direct/group chats, separate Chat Themes selector, saved choices, and verify desktop/mobile behavior.
+- [x] Keep selected wallpapers fixed behind the scrolling message list in direct and group chats.
 
 - [x] Add subtle low-fade motion across the public site and app UI with reduced-motion support.
 - [ ] Remove unwanted navigation/footer options and replace remaining links with functional public pages.

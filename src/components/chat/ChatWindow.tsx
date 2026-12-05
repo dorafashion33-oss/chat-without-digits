@@ -340,10 +340,16 @@ const ChatWindow = ({
 
       {/* Messages Shell */}
       <div
-        ref={messagesContainerRef}
-        className="chat-messages-shell flex-1 overflow-y-auto px-4 py-4 space-y-3 bz-grid-paper"
+        data-chat-theme={theme}
+        data-photo-wallpaper={isPhotoTheme(theme) ? "true" : undefined}
+        className="chat-theme-surface relative min-h-0 flex-1 overflow-hidden"
         style={getChatWallpaperStyle(theme)}
       >
+        <div aria-hidden="true" className="chat-theme-wallpaper absolute inset-0 pointer-events-none" />
+        <div
+          ref={messagesContainerRef}
+          className="chat-messages-shell absolute inset-0 z-10 overflow-y-auto px-4 py-4 space-y-3"
+        >
         <div className="flex justify-center mb-2">
           <span className="inline-block rounded-full border-2 border-[#0a0a0a] bg-[#FFF6B8] px-3 py-1 font-mono text-[10px] font-black text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a]">
             🔒 END-TO-END ENCRYPTED CONVERSATION
@@ -416,6 +422,7 @@ const ChatWindow = ({
         )}
 
         <div ref={messagesEndRef} />
+        </div>
       </div>
 
       {/* Input Bar with Voice Modes */}
