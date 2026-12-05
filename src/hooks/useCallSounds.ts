@@ -142,21 +142,56 @@ function createDialTone(ctx: AudioContext): OscillatorNode[] {
 }
 
 export function useCallSounds() {
+  const ringtoneAudioRef = useRef<HTMLAudioElement | null>(null);
   const ctxRef = useRef<AudioContext | null>(null);
   const oscsRef = useRef<OscillatorNode[]>([]);
 
   const stopSound = useCallback(() => {
+    // 1. Stop MP3 Studio Ringtone
+    if (ringtoneAudioRef.current) {
+      try {
+        ringtoneAudioRef.current.pause();
+        ringtoneAudioRef.current.currentTime = 0;
+      } catch {}
+      ringtoneAudioRef.current = null;
+    }
+
+    // 2. Stop WebAudio Oscillators (Dial tone etc.)
     oscsRef.current.forEach((o) => {
       try { o.stop(); } catch {}
     });
     oscsRef.current = [];
+
     if (ctxRef.current) {
       ctxRef.current.close().catch(() => {});
       ctxRef.current = null;
     }
   }, []);
 
-  const getAudioContext = useCallback(async () => {
+  const playRingtone = useCallback(async () => {
+    stopSound();
+
+    try {
+      // 🇮🇳 Pure Studio Tiranga Recording (/sounds/buzz-tiranga-ringtone.mp3)
+      const audio = new Audio("/sounds/buzz-tiranga-ringtone.mp3");
+      audio.loop = true;
+      audio.volume = 0.95;
+      ringtoneAudioRef.current = audio;
+
+      const playPromise = audio.play();
+      if (playPromise !== undefined) {
+        await playPromise;
+      }
+    } catch {
+      // Fallback: Agar browser autoplay roke ya file na mile, toh pure soft chime play kare
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      const ctx = new AudioCtx();
+      ctxRef.current = ctx;
+      oscsRef.current = createRingtone(ctx);
+    }
+  }, [stopSound]);
+
+  const playDialTone = useCallback(async () => {
     stopSound();
     const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
     const ctx = new AudioCtx();
@@ -164,18 +199,8 @@ export function useCallSounds() {
       try { await ctx.resume(); } catch {}
     }
     ctxRef.current = ctx;
-    return ctx;
-  }, [stopSound]);
-
-  const playRingtone = useCallback(async () => {
-    const ctx = await getAudioContext();
-    oscsRef.current = createRingtone(ctx);
-  }, [getAudioContext]);
-
-  const playDialTone = useCallback(async () => {
-    const ctx = await getAudioContext();
     oscsRef.current = createDialTone(ctx);
-  }, [getAudioContext]);
+  }, [stopSound]);
 
   useEffect(() => {
     return () => { stopSound(); };
