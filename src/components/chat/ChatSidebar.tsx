@@ -15,6 +15,8 @@ const DEFAULT_FOLDERS = ["Work", "Family", "Friends"] as const;
 const PINS_KEY = "buzz:pinned-chats";
 const FOLDERS_KEY = "buzz:custom-folders";
 const FOLDER_ASSIGN_KEY = "buzz:folder-assignments";
+const LOCKED_CHATS_KEY = "buzz:locked-chats";
+const VAULT_PIN_KEY = "buzz:vault-pin";
 
 interface ChatSidebarProps {
   threads: ChatThread[];
@@ -59,9 +61,18 @@ const ChatSidebar = ({
   const [longPressTimer, setLongPressTimer] = useState<NodeJS.Timeout | null>(null);
   const [customFolders, setCustomFolders] = useState<string[]>(() => readJSON<string[]>(FOLDERS_KEY, []));
   const [assignments, setAssignments] = useState<Record<string, string>>(() => readJSON<Record<string, string>>(FOLDER_ASSIGN_KEY, {}));
+  const [lockedChatIds, setLockedChatIds] = useState<string[]>(() => readJSON<string[]>(LOCKED_CHATS_KEY, []));
+  const [vaultUnlocked, setVaultUnlocked] = useState(false);
+  const [pinDialogOpen, setPinDialogOpen] = useState(false);
+  const [enteredPin, setEnteredPin] = useState("");
+  const [isSettingNewPin, setIsSettingNewPin] = useState(false);
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
   const { theme, setTheme } = useTheme();
+
+  useEffect(() => {
+    localStorage.setItem(LOCKED_CHATS_KEY, JSON.stringify(lockedChatIds));
+  }, [lockedChatIds]);
 
   useEffect(() => {
     localStorage.setItem(PINS_KEY, JSON.stringify(pinned));
@@ -86,8 +97,13 @@ const ChatSidebar = ({
 
   const allFolders = useMemo(() => ["All", "Unread", ...DEFAULT_FOLDERS, ...customFolders], [customFolders]);
 
+  // Filter out locked chats from normal view unless Vault is unlocked or viewing Locked tab
   const filtered = useMemo(() => {
     return threads.filter((t) => {
+      const isLocked = lockedChatIds.includes(t.id);
+      if (isLocked && !vaultUnlocked) return false; // HIDE LOCKED CHATS COMPLETELY
+      if (!isLocked && vaultUnlocked) return false; // When viewing vault, only show locked
+
       const name = t.profile?.display_name || t.profile?.username || "";
       const matchesSearch = name.toLowerCase().includes(searchQuery.toLowerCase());
       if (!matchesSearch) return false;
@@ -96,7 +112,7 @@ const ChatSidebar = ({
       if (activeFolder === "Unread") return t.unreadCount > 0;
       return assignments[t.id] === activeFolder;
     });
-  }, [threads, searchQuery, activeFolder, assignments]);
+  }, [threads, searchQuery, activeFolder, assignments, lockedChatIds, vaultUnlocked]);
 
   const { pinnedThreads, otherThreads } = useMemo(() => {
     const p: ChatThread[] = [];
@@ -104,6 +120,47 @@ const ChatSidebar = ({
     for (const t of filtered) (pinned.includes(t.id) ? p : o).push(t);
     return { pinnedThreads: p, otherThreads: o };
   }, [filtered, pinned]);
+
+  const handleToggleLock = (threadId: string) => {
+    const savedPin = localStorage.getItem(VAULT_PIN_KEY);
+    if (!savedPin) {
+      setIsSettingNewPin(true);
+      setPinDialogOpen(true);
+      return;
+    }
+    setLockedChatIds((prev) => {
+      const isNowLocked = prev.includes(threadId);
+      const next = isNowLocked ? prev.filter((id) => id !== threadId) : [...prev, threadId];
+      toast.success(isNowLocked ? "Chat unlocked & restored" : "Chat locked & hidden in Vault 🔒");
+      return next;
+    });
+  };
+
+  const handleVerifyOrSetPin = () => {
+    if (enteredPin.length < 4) {
+      toast.error("Please enter a 4-digit PIN");
+      return;
+    }
+    const savedPin = localStorage.getItem(VAULT_PIN_KEY);
+    if (!savedPin || isSettingNewPin) {
+      localStorage.setItem(VAULT_PIN_KEY, enteredPin);
+      toast.success("Secret PIN set successfully! 🔒");
+      setIsSettingNewPin(false);
+      setPinDialogOpen(false);
+      setEnteredPin("");
+      setVaultUnlocked(true);
+      return;
+    }
+    if (savedPin === enteredPin) {
+      setVaultUnlocked(true);
+      setPinDialogOpen(false);
+      setEnteredPin("");
+      toast.success("Vault Unlocked! Secret chats visible 🔓");
+    } else {
+      toast.error("Incorrect PIN. Try again.");
+      setEnteredPin("");
+    }
+  };
 
   const togglePin = (id: string) => {
     setPinned((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -179,20 +236,80 @@ const ChatSidebar = ({
         })}
       </div>
 
+       {/* WhatsApp-Style Locked Chats Bar */}
+      <div className="px-2 pt-2">
+        <button
+          onClick={() => {
+            if (vaultUnlocked) {
+              setVaultUnlocked(false);
+              toast.info("Vault Locked 🔒");
+            } else {
+              setEnteredPin("");
+              setIsSettingNewPin(!localStorage.getItem(VAULT_PIN_KEY));
+              setPinDialogOpen(true);
+            }
+          }}
+          className={`w-full flex items-center justify-between p-2.5 rounded-xl border-2 border-[#0a0a0a] text-xs font-black transition-all ${
+            vaultUnlocked ? "bg-[#0a0a0a] text-white" : "bg-[#FFF6B8] text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a]"
+          }`}
+        >
+          <span className="flex items-center gap-2">
+            <span>{vaultUnlocked ? "🔓" : "🔒"}</span>
+            <span>{vaultUnlocked ? "Hide Locked Chats (Lock Again)" : "Locked & Hidden Chats"}</span>
+          </span>
+          <span className="font-mono text-[10px] bg-white/80 text-[#0a0a0a] px-2 py-0.5 rounded-md border border-[#0a0a0a]">
+            {lockedChatIds.length} hidden
+          </span>
+        </button>
+      </div>
+
+      {/* Secret PIN Dialog */}
+      <Dialog open={pinDialogOpen} onOpenChange={setPinDialogOpen}>
+        <DialogContent className="max-w-xs rounded-2xl border-4 border-[#0a0a0a] bg-[#fffbec] p-5 shadow-[0_6px_0_0_#0a0a0a]">
+          <DialogHeader>
+            <DialogTitle className="text-sm font-black text-[#0a0a0a] text-center">
+              {isSettingNewPin ? "Set 4-Digit Vault PIN 🔒" : "Enter PIN to Unlock Chats 🔒"}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 pt-2 text-center">
+            <input
+              type="password"
+              maxLength={4}
+              value={enteredPin}
+              onChange={(e) => setEnteredPin(e.target.value.replace(/\D/g, ""))}
+              placeholder="••••"
+              className="w-32 mx-auto text-center text-xl font-mono tracking-widest py-2 rounded-xl border-2 border-[#0a0a0a] bg-white shadow-[0_2px_0_0_#0a0a0a] outline-none"
+              autoFocus
+            />
+            <button
+              onClick={handleVerifyOrSetPin}
+              className="bz-btn bz-btn-yellow w-full py-2 text-xs font-black"
+            >
+              {isSettingNewPin ? "Save Secret PIN" : "Unlock Vault"}
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* Threads List */}
       <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
         {filtered.length === 0 ? (
           <div className="p-8 text-center">
-            <p className="text-xs font-bold text-[#5b5b55]">No conversations found</p>
-            <button
-              onClick={() => setShowNewChat(true)}
-              className="bz-btn bz-btn-yellow mt-3 px-4 py-1.5 text-xs font-bold"
-            >
-              Start new chat
-            </button>
+            <p className="text-xs font-bold text-[#5b5b55]">
+              {vaultUnlocked ? "No locked chats right now. Lock a chat to keep it secret." : "No conversations found"}
+            </p>
+            {!vaultUnlocked && (
+              <button
+                onClick={() => setShowNewChat(true)}
+                className="bz-btn bz-btn-yellow mt-3 px-4 py-1.5 text-xs font-bold"
+              >
+                Start new chat
+              </button>
+            )}
           </div>
         ) : (
           [...pinnedThreads, ...otherThreads].map((t) => {
+
             const isSelected = activeChatId === t.id;
             const name = t.profile?.display_name || t.profile?.username || "Unknown";
             const lastMsg = t.messages[t.messages.length - 1]?.text || "No messages yet";
