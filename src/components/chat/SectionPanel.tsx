@@ -36,7 +36,18 @@ import {
   Radio,
   ShieldAlert,
   Loader2,
+  Mic,
+  Volume2,
+  HardDrive,
+  Sliders,
+  DownloadCloud,
+  AlertTriangle,
+  RefreshCw,
+  Play,
+  Square,
+  Music,
 } from "lucide-react";
+
 import {
   getLinkedDevices,
   saveDevices,
@@ -939,14 +950,61 @@ const DiscoverPanel = ({
 };
 
 /* ─── Settings Panel ─── */
-type SettingsView = "main" | "account" | "privacy" | "security" | "notifications" | "language" | "help" | "chat-themes" | "devices";
+type SettingsView =
+  | "main"
+  | "account"
+  | "privacy"
+  | "security"
+  | "notifications"
+  | "language"
+  | "help"
+  | "chat-themes"
+  | "devices"
+  | "permissions"
+  | "storage"
+  | "sounds";
 
 const SettingsPanel = ({ onBack, username }: { onBack?: () => void; username?: string }) => {
   const lang = useAppLanguage();
   const { theme, setTheme } = useTheme();
   const [view, setView] = useState<SettingsView>("main");
+  const [pendingPermCount, setPendingPermCount] = useState<number>(0);
 
-    const handleLogout = async () => {
+  // Har baar check karein ki koi permission pending to nahi hai
+  useEffect(() => {
+    const checkPending = async () => {
+      let pending = 0;
+      if (typeof window !== "undefined" && "Notification" in window) {
+        if (Notification.permission !== "granted") pending++;
+      } else {
+        pending++;
+      }
+      try {
+        if (navigator.permissions && (navigator.permissions as any).query) {
+          const mic = await navigator.permissions.query({ name: "microphone" as PermissionName });
+          if (mic.state !== "granted") pending++;
+        } else if (!localStorage.getItem("buzz:perm-mic-granted")) {
+          pending++;
+        }
+      } catch {
+        if (!localStorage.getItem("buzz:perm-mic-granted")) pending++;
+      }
+      try {
+        if (navigator.permissions && (navigator.permissions as any).query) {
+          const cam = await navigator.permissions.query({ name: "camera" as PermissionName });
+          if (cam.state !== "granted") pending++;
+        } else if (!localStorage.getItem("buzz:perm-cam-granted")) {
+          pending++;
+        }
+      } catch {
+        if (!localStorage.getItem("buzz:perm-cam-granted")) pending++;
+      }
+      setPendingPermCount(pending);
+    };
+    checkPending();
+  }, [view]);
+
+  const handleLogout = async () => {
     toast.success(tr(lang, "Logging out...", "लॉग आउट हो रहा है..."));
     await performFullLogout();
   };
@@ -959,15 +1017,42 @@ const SettingsPanel = ({ onBack, username }: { onBack?: () => void; username?: s
   if (view === "language") return <LanguageView onBack={() => setView("main")} />;
   if (view === "help") return <HelpView onBack={() => setView("main")} />;
   if (view === "chat-themes") return <ChatThemesPanel onBack={() => setView("main")} />;
-  
+  if (view === "permissions") return <PermissionsView onBack={() => setView("main")} />;
+  if (view === "storage") return <StorageDataView onBack={() => setView("main")} />;
+  if (view === "sounds") return <SoundsView onBack={() => setView("main")} />;
+
   const settingGroups = [
-        {
+    {
       title: tr(lang, "Account & Security", "खाता और सुरक्षा"),
       items: [
         { icon: User, label: tr(lang, "Account Info", "खाता विवरण"), desc: tr(lang, "Username, display name, about", "यूज़रनेम, नाम, परिचय"), view: "account" as SettingsView },
         { icon: Laptop, label: tr(lang, "Linked Devices (Buzz Connect)", "लिंक्ड डिवाइसेस (Buzz Connect)"), desc: tr(lang, "Multi-device QR login & remote logout", "मल्टी-डिवाइस QR लॉगिन और रिमोट लॉगआउट"), view: "devices" as SettingsView },
         { icon: Lock, label: tr(lang, "Privacy", "गोपनीयता (Privacy)"), desc: tr(lang, "Last seen, read receipts, typing", "लास्ट सीन, ब्लू टिक, टाइपिंग"), view: "privacy" as SettingsView },
         { icon: Shield, label: tr(lang, "Security & PIN Lock", "सुरक्षा और पिन लॉक"), desc: tr(lang, "4-Digit PIN, app lock, password", "4-अंकों का पिन, ऐप लॉक, पासवर्ड"), view: "security" as SettingsView },
+      ],
+    },
+    {
+      title: tr(lang, "App Access & Storage", "अनुमतियां और डेटा प्रबंधन"),
+      items: [
+        {
+          icon: ShieldAlert,
+          label: tr(lang, "App Permissions", "ऐप अनुमतियां (Permissions)"),
+          desc: tr(lang, "Camera, mic, notifications, storage", "कैमरा, माइक, बैकग्राउंड कॉल्स, पुश"),
+          view: "permissions" as SettingsView,
+          badge: pendingPermCount > 0 ? `${pendingPermCount} ${tr(lang, "Pending ⚠️", "बाकी ⚠️")}` : tr(lang, "Active ✅", "सक्रिय ✅"),
+        },
+        {
+          icon: HardDrive,
+          label: tr(lang, "Storage & Data", "डेटा और स्टोरेज"),
+          desc: tr(lang, "Cache cleaner, data saver, backup", "कैश साफ़ करें, डेटा सेवर, बैकअप"),
+          view: "storage" as SettingsView,
+        },
+        {
+          icon: Volume2,
+          label: tr(lang, "Sounds & Ringtone", "ध्वनि और रिंगटोन"),
+          desc: tr(lang, "Tiranga tone, message sounds, vibration", "तिरंगा धुन, मैसेज साउंड्स, कंपन"),
+          view: "sounds" as SettingsView,
+        },
       ],
     },
     {
@@ -1028,8 +1113,42 @@ const SettingsPanel = ({ onBack, username }: { onBack?: () => void; username?: s
               <p className="text-[11px] text-[#5b5b55]">{tr(lang, "Secret confessions & anonymous chats", "गुमनाम संदेश और सीक्रेट चैट")}</p>
             </div>
           </div>
-          <span className="text-base font-black">›</span>
+         <span className="text-base font-black">›</span>
         </a>
+
+        {/* Har baar aane par user ko alert karega jab tak permissions allow na ho */}
+        {pendingPermCount > 0 && (
+          <div className="bz-card border-2 border-amber-600 bg-[#FFF7D6] p-3.5 shadow-[0_3px_0_0_#d97706]">
+            <div className="flex items-start gap-3">
+              <div className="grid h-8 w-8 place-items-center rounded-xl border-2 border-[#0a0a0a] bg-amber-400 shrink-0 shadow-[0_1px_0_0_#0a0a0a]">
+                <AlertTriangle className="h-4 w-4 text-[#0a0a0a]" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-black text-[#0a0a0a]">
+                    {tr(lang, "Essential Permissions Pending ⚠️", "ज़रूरी अनुमतियां अधूरी हैं ⚠️")}
+                  </p>
+                  <span className="rounded-full border border-amber-800 bg-amber-200 px-2 py-0.5 text-[10px] font-black text-amber-900">
+                    {pendingPermCount} {tr(lang, "Pending", "बाकी")}
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#5b5b55] mt-0.5 leading-snug">
+                  {tr(
+                    lang,
+                    "Notifications, Mic & Camera permissions are needed so Buzz can ring calls and send alerts when closed.",
+                    "बैकग्राउंड में कॉल बजने और नोटिफ़िकेशन आने के लिए नोटिफ़िकेशन, माइक और कैमरा अनुमति ज़रूरी है।"
+                  )}
+                </p>
+                <button
+                  onClick={() => setView("permissions")}
+                  className="bz-btn bz-btn-yellow mt-2 px-3 py-1 text-xs font-black"
+                >
+                  {tr(lang, "Review & Allow All ›", "जांचें और अनुमति दें ›")}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {settingGroups.map((group, gIdx) => (
           <div key={gIdx} className="space-y-1.5 pt-1">
@@ -1051,7 +1170,14 @@ const SettingsPanel = ({ onBack, username }: { onBack?: () => void; username?: s
                       <p className="text-[10px] text-[#5b5b55] font-medium">{item.desc}</p>
                     </div>
                   </div>
-                  <span className="text-sm font-black text-[#0a0a0a]">›</span>
+                  <div className="flex items-center gap-2">
+                    {(item as any).badge && (
+                      <span className="rounded-full border border-[#0a0a0a] bg-[#FFF6B8] px-2 py-0.5 text-[10px] font-bold text-[#0a0a0a]">
+                        {(item as any).badge}
+                      </span>
+                    )}
+                    <span className="text-sm font-black text-[#0a0a0a]">›</span>
+                  </div>
                 </div>
               );
             })}
@@ -2158,6 +2284,560 @@ const HelpView = ({ onBack }: { onBack: () => void }) => {
           >
             {tr(lang, "Email Support", "सपोर्ट ईमेल करें")}
           </a>
+        </div>
+      </div>
+        </div>
+  );
+};
+
+/* ─── 100% Real Permissions View (No Showpiece) ─── */
+const PermissionsView = ({ onBack }: { onBack: () => void }) => {
+  const lang = useAppLanguage();
+  const [notifState, setNotifState] = useState<string>("checking");
+  const [micState, setMicState] = useState<string>("checking");
+  const [camState, setCamState] = useState<string>("checking");
+  const [storageState, setStorageState] = useState<boolean>(false);
+  const [testingMic, setTestingMic] = useState(false);
+  const [testingCam, setTestingCam] = useState(false);
+
+  const refreshStatuses = async () => {
+    // 1. Notification
+    if (typeof window !== "undefined" && "Notification" in window) {
+      setNotifState(Notification.permission);
+    } else {
+      setNotifState("unsupported");
+    }
+
+    // 2. Microphone
+    try {
+      if (navigator.permissions && (navigator.permissions as any).query) {
+        const p = await navigator.permissions.query({ name: "microphone" as PermissionName });
+        setMicState(p.state);
+      } else {
+        setMicState(localStorage.getItem("buzz:perm-mic-granted") ? "granted" : "prompt");
+      }
+    } catch {
+      setMicState(localStorage.getItem("buzz:perm-mic-granted") ? "granted" : "prompt");
+    }
+
+    // 3. Camera
+    try {
+      if (navigator.permissions && (navigator.permissions as any).query) {
+        const p = await navigator.permissions.query({ name: "camera" as PermissionName });
+        setCamState(p.state);
+      } else {
+        setCamState(localStorage.getItem("buzz:perm-cam-granted") ? "granted" : "prompt");
+      }
+    } catch {
+      setCamState(localStorage.getItem("buzz:perm-cam-granted") ? "granted" : "prompt");
+    }
+
+    // 4. Persistent Storage
+    if (navigator.storage && navigator.storage.persisted) {
+      const isPersisted = await navigator.storage.persisted();
+      setStorageState(isPersisted);
+    }
+  };
+
+  useEffect(() => {
+    refreshStatuses();
+  }, []);
+
+  const handleRequestNotifications = async () => {
+    if (!pushSupported()) {
+      toast.error(tr(lang, "Push is not supported on this browser", "इस ब्राउज़र पर पुश सपोर्ट नहीं है"));
+      return;
+    }
+    if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "denied") {
+      toast.error(
+        tr(
+          lang,
+          "Notifications blocked! Tap 🔒 Lock icon in browser bar ➔ Permissions ➔ Set to Allow ➔ Refresh.",
+          "ब्राउज़र में नोटिफ़िकेशन ब्लॉक है! एड्रेस बार में 🔒 लॉक आइकन दबाएं ➔ Permissions ➔ Allow करें ➔ रिफ्रेश करें।"
+        ),
+        { duration: 8000 }
+      );
+      return;
+    }
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) return;
+    const ok = await enablePush(data.user.id);
+    if (ok) {
+      toast.success(tr(lang, "Notifications & Background Rings Active! 🔔", "नोटिफ़िकेशन और बैकग्राउंड कॉल्स चालू हो गए! 🔔"));
+      setNotifState("granted");
+    } else {
+      toast.error(tr(lang, "Permission denied by browser.", "ब्राउज़र द्वारा अनुमति अस्वीकार कर दी गई।"));
+      setNotifState(Notification.permission);
+    }
+  };
+
+  const handleRequestMic = async () => {
+    setTestingMic(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((track) => track.stop());
+      localStorage.setItem("buzz:perm-mic-granted", "1");
+      setMicState("granted");
+      toast.success(tr(lang, "Microphone working & authorized! 🎙️", "माइक्रोफ़ोन सफलता पूर्वक चालू हो गया! 🎙️"));
+    } catch (err: any) {
+      toast.error(tr(lang, "Mic access denied. Please allow microphone in browser.", "माइक की अनुमति नहीं मिली। ब्राउज़र सेटिंग्स में Allow करें।"));
+      setMicState("denied");
+    } finally {
+      setTestingMic(false);
+    }
+  };
+
+  const handleRequestCamera = async () => {
+    setTestingCam(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      stream.getTracks().forEach((track) => track.stop());
+      localStorage.setItem("buzz:perm-cam-granted", "1");
+      setCamState("granted");
+      toast.success(tr(lang, "Camera working & authorized! 📷", "कैमरा सफलता पूर्वक चालू हो गया! 📷"));
+    } catch (err: any) {
+      toast.error(tr(lang, "Camera access denied. Please allow camera in browser.", "कैमरा की अनुमति नहीं मिली। ब्राउज़र सेटिंग्स में Allow करें।"));
+      setCamState("denied");
+    } finally {
+      setTestingCam(false);
+    }
+  };
+
+  const handleRequestStorage = async () => {
+    if (navigator.storage && navigator.storage.persist) {
+      const granted = await navigator.storage.persist();
+      setStorageState(granted);
+      if (granted) {
+        toast.success(tr(lang, "Persistent local storage enabled! 💾", "स्थानीय डेटा हमेशा के लिए सुरक्षित हो गया! 💾"));
+      } else {
+        toast.info(tr(lang, "Storage managed by browser automatically.", "ब्राउज़र द्वारा स्टोरेज सामान्य रूप से प्रबंधित है।"));
+      }
+    }
+  };
+
+  const handleTestClipboard = async () => {
+    try {
+      await navigator.clipboard.writeText("https://buzzofficial.vercel.app");
+      toast.success(tr(lang, "Clipboard permission active! Copied Buzz link 📋", "क्लिपबोर्ड अनुमति चालू है! Buzz लिंक कॉपी हो गया 📋"));
+    } catch {
+      toast.error(tr(lang, "Clipboard access unavailable.", "क्लिपबोर्ड उपलब्ध नहीं है।"));
+    }
+  };
+
+  const handleAllowAll = async () => {
+    toast.info(tr(lang, "Requesting all essential permissions sequentially...", "सभी अनुमतियों का अनुरोध किया जा रहा है..."));
+    await handleRequestNotifications();
+    await handleRequestMic();
+    await handleRequestCamera();
+  };
+
+  const renderBadge = (state: string) => {
+    if (state === "granted") {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-800 bg-[#DCF4E4] px-2 py-0.5 text-[10px] font-black text-emerald-900">
+          <Check className="h-3 w-3" /> {tr(lang, "Allowed", "सक्रिय")}
+        </span>
+      );
+    }
+    if (state === "denied") {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full border border-red-800 bg-red-100 px-2 py-0.5 text-[10px] font-black text-red-900">
+          <X className="h-3 w-3" /> {tr(lang, "Blocked", "अस्वीकृत")}
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-amber-800 bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-900">
+        <AlertTriangle className="h-3 w-3" /> {tr(lang, "Needs Permission", "बाकी")}
+      </span>
+    );
+  };
+
+  return (
+    <div className="flex h-full flex-col border-r-2 border-[#0a0a0a] bg-[#fffbec] pb-16 lg:pb-0 animate-fade-in">
+      <SettingsSubHeader title={tr(lang, "App Permissions", "ऐप अनुमतियां (Permissions)")} onBack={onBack} />
+      <div className="flex-1 overflow-y-auto p-4 space-y-3 bz-grid-paper">
+        {/* Master 1-Click Action */}
+        <div className="bz-card p-3.5 bg-[#FFF6B8] border-2 border-[#0a0a0a] shadow-[0_3px_0_0_#0a0a0a]">
+          <p className="text-xs font-black text-[#0a0a0a]">{tr(lang, "Master Permission Center", "मास्टर अनुमति केंद्र")}</p>
+          <p className="text-[11px] text-[#5b5b55] mt-1 leading-snug">
+            {tr(
+              lang,
+              "Grant camera, mic & notifications in 1-click so background calls ring and voice notes work flawlessly.",
+              "एक क्लिक में कैमरा, माइक और नोटिफ़िकेशन चालू करें ताकि बैकग्राउंड कॉल और वॉइस नोट तुरंत काम करें।"
+            )}
+          </p>
+          <button
+            onClick={handleAllowAll}
+            className="bz-btn bz-btn-ink w-full mt-3 py-2 text-xs font-black uppercase text-amber-300"
+          >
+            {tr(lang, "Allow All Essential Permissions ✨", "सभी आवश्यक अनुमतियां दें ✨")}
+          </button>
+        </div>
+
+        {/* 1. Notifications */}
+        <div className="bz-card p-3.5">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2">
+              <div className="grid h-8 w-8 place-items-center rounded-lg border-2 border-[#0a0a0a] bg-[#FCE314] shadow-[0_1px_0_0_#0a0a0a]">
+                <Bell className="h-4 w-4 text-[#0a0a0a]" />
+              </div>
+              <div>
+                <p className="text-xs font-black text-[#0a0a0a]">{tr(lang, "Notifications & Push Rings", "पुश सूचनाएं व रिंग")}</p>
+                <p className="text-[10px] text-[#5b5b55]">{tr(lang, "Background calls & incoming messages", "बंद स्क्रीन पर भी कॉल की घंटी")}</p>
+              </div>
+            </div>
+            {renderBadge(notifState)}
+          </div>
+          {notifState !== "granted" ? (
+            <button onClick={handleRequestNotifications} className="bz-btn bz-btn-yellow w-full py-1.5 text-xs font-bold">
+              {tr(lang, "Enable Notifications", "नोटिफ़िकेशन चालू करें")}
+            </button>
+          ) : (
+            <p className="text-[10px] text-emerald-800 font-bold">{tr(lang, "✓ Web Push active. Incoming calls will ring.", "✓ बैकग्राउंड रिंग और अलर्ट सक्रिय हैं।")}</p>
+          )}
+        </div>
+
+        {/* 2. Microphone */}
+        <div className="bz-card p-3.5">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2">
+              <div className="grid h-8 w-8 place-items-center rounded-lg border-2 border-[#0a0a0a] bg-[#DCF4E4] shadow-[0_1px_0_0_#0a0a0a]">
+                <Mic className="h-4 w-4 text-[#0a0a0a]" />
+              </div>
+              <div>
+                <p className="text-xs font-black text-[#0a0a0a]">{tr(lang, "Microphone (Voice & Calls)", "माइक्रोफ़ोन (माइक)")}</p>
+                <p className="text-[10px] text-[#5b5b55]">{tr(lang, "Voice notes, ghost audio & HD calling", "वॉइस मैसेज और ऑडियो कॉलिंग")}</p>
+              </div>
+            </div>
+            {renderBadge(micState)}
+          </div>
+          <button
+            onClick={handleRequestMic}
+            disabled={testingMic}
+            className="bz-btn bz-btn-white w-full py-1.5 text-xs font-bold"
+          >
+            {testingMic ? tr(lang, "Testing Mic...", "माइक जांच रहे हैं...") : micState === "granted" ? tr(lang, "Re-Test Microphone", "माइक्रोफ़ोन फिर से जांचें") : tr(lang, "Allow Microphone Access", "माइक की अनुमति दें")}
+          </button>
+        </div>
+
+        {/* 3. Camera */}
+        <div className="bz-card p-3.5">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2">
+              <div className="grid h-8 w-8 place-items-center rounded-lg border-2 border-[#0a0a0a] bg-[#E2ECFF] shadow-[0_1px_0_0_#0a0a0a]">
+                <Camera className="h-4 w-4 text-[#0a0a0a]" />
+              </div>
+              <div>
+                <p className="text-xs font-black text-[#0a0a0a]">{tr(lang, "Camera (Video & QR)", "कैमरा (वीडियो व QR)")}</p>
+                <p className="text-[10px] text-[#5b5b55]">{tr(lang, "Video calls, Moments, QR scanner", "वीडियो कॉल और QR कोड स्कैनिंग")}</p>
+              </div>
+            </div>
+            {renderBadge(camState)}
+          </div>
+          <button
+            onClick={handleRequestCamera}
+            disabled={testingCam}
+            className="bz-btn bz-btn-white w-full py-1.5 text-xs font-bold"
+          >
+            {testingCam ? tr(lang, "Testing Camera...", "कैमरा जांच रहे हैं...") : camState === "granted" ? tr(lang, "Re-Test Camera", "कैमरा फिर से जांचें") : tr(lang, "Allow Camera Access", "कैमरा की अनुमति दें")}
+          </button>
+        </div>
+
+        {/* 4. Local Storage Persistence & Clipboard */}
+        <div className="bz-card p-3.5">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2">
+              <div className="grid h-8 w-8 place-items-center rounded-lg border-2 border-[#0a0a0a] bg-[#FCE314] shadow-[0_1px_0_0_#0a0a0a]">
+                <HardDrive className="h-4 w-4 text-[#0a0a0a]" />
+              </div>
+              <div>
+                <p className="text-xs font-black text-[#0a0a0a]">{tr(lang, "Data Persistence & Clipboard", "डेटा सुरक्षा और क्लिपबोर्ड")}</p>
+                <p className="text-[10px] text-[#5b5b55]">{tr(lang, "Prevents cache eviction & allows copying", "थीम्स और लिंक्स सुरक्षित रखना")}</p>
+              </div>
+            </div>
+            {storageState ? renderBadge("granted") : renderBadge("prompt")}
+          </div>
+          <div className="grid grid-cols-2 gap-2 mt-2">
+            <button onClick={handleRequestStorage} className="bz-btn bz-btn-white py-1.5 text-xs font-bold">
+              {tr(lang, "Lock Storage", "स्टोरेज सुरक्षित करें")}
+            </button>
+            <button onClick={handleTestClipboard} className="bz-btn bz-btn-white py-1.5 text-xs font-bold">
+              {tr(lang, "Test Copy", "कॉपी टेस्ट करें")}
+            </button>
+          </div>
+        </div>
+
+        {/* Unlock guide if blocked */}
+        <div className="rounded-2xl border-2 border-[#0a0a0a] bg-white p-3.5 shadow-[0_2px_0_0_#0a0a0a]">
+          <p className="text-xs font-black text-[#0a0a0a] flex items-center gap-1.5">
+            <Lock className="h-3.5 w-3.5" /> {tr(lang, "How to unblock permissions in Chrome/Safari:", "Chrome/Safari में अनुमति कैसे खोलें:")}
+          </p>
+          <ol className="text-[11px] text-[#5b5b55] list-decimal list-inside space-y-1 mt-2 font-medium">
+            <li>{tr(lang, "Tap the 🔒 Lock icon next to the website URL", "वेबसाइट URL के पास 🔒 लॉक आइकन दबाएं")}</li>
+            <li>{tr(lang, "Tap 'Site settings' or 'Permissions'", "'Site settings' या 'Permissions' चुनें")}</li>
+            <li>{tr(lang, "Set Notifications, Camera & Mic to 'Allow'", "Notifications, Camera व Mic को 'Allow' करें")}</li>
+            <li>{tr(lang, "Refresh the page to activate immediately", "पेज को रिफ्रेश करें")}</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/* ─── 100% Real Storage & Data Management View ─── */
+const StorageDataView = ({ onBack }: { onBack: () => void }) => {
+  const lang = useAppLanguage();
+  const [storageUsage, setStorageUsage] = useState<string>("Calculating...");
+  const [clearing, setClearing] = useState(false);
+  const [lowData, setLowData] = useLocalToggle("buzz-low-data-mode", false);
+  const [autoDownload, setAutoDownload] = useLocalToggle("buzz-auto-download-wifi", true);
+
+  const calculateStorage = () => {
+    let total = 0;
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key) {
+        total += (localStorage.getItem(key) || "").length * 2; // approx 2 bytes per char
+      }
+    }
+    const kb = (total / 1024).toFixed(1);
+    setStorageUsage(`${kb} KB`);
+  };
+
+  useEffect(() => {
+    calculateStorage();
+  }, []);
+
+  const handleClearCache = () => {
+    setClearing(true);
+    // Clear only temporary avatars and cached images, keep auth intact
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && (key.startsWith("buzz:profile-avatar-") || key.startsWith("buzz:temp-"))) {
+        keysToRemove.push(key);
+      }
+    }
+    keysToRemove.forEach((k) => localStorage.removeItem(k));
+    calculateStorage();
+    setTimeout(() => {
+      setClearing(false);
+      toast.success(tr(lang, "Temporary cache cleared successfully! 🧹", "अस्थायी कैश साफ़ हो गया! 🧹"));
+    }, 400);
+  };
+
+  const handleExportBackup = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    const backupData = {
+      app: "Buzz Official Indian Messenger",
+      exported_at: new Date().toISOString(),
+      user_id: user?.id || "guest",
+      local_preferences: {
+        theme: localStorage.getItem("theme") || "light",
+        language: localStorage.getItem("buzz_app_lang") || "en",
+        chat_theme: localStorage.getItem("buzz:chat-theme-name") || "buzz",
+      },
+    };
+    const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `buzz-backup-${Date.now()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(tr(lang, "Backup downloaded! 📁", "बैकअप डाउनलोड हो गया! 📁"));
+  };
+
+  return (
+    <div className="flex h-full flex-col border-r-2 border-[#0a0a0a] bg-[#fffbec] pb-16 lg:pb-0 animate-fade-in">
+      <SettingsSubHeader title={tr(lang, "Storage & Data", "स्टोरेज और डेटा प्रबंधन")} onBack={onBack} />
+      <div className="flex-1 overflow-y-auto p-4 space-y-3 bz-grid-paper">
+        {/* Storage stats */}
+        <div className="bz-card p-3.5 bg-white">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="grid h-9 w-9 place-items-center rounded-xl border-2 border-[#0a0a0a] bg-[#FCE314] shadow-[0_1px_0_0_#0a0a0a]">
+                <HardDrive className="h-5 w-5 text-[#0a0a0a]" />
+              </div>
+              <div>
+                <p className="text-xs font-black text-[#0a0a0a]">{tr(lang, "Local Data Storage Used", "उपयोग किया गया डेटा")}</p>
+                <p className="text-[10px] text-[#5b5b55]">{tr(lang, "Cached themes, offline logs & avatars", "थीम्स और ऑफ़लाइन सेटिंग्स")}</p>
+              </div>
+            </div>
+            <span className="text-sm font-black text-[#0a0a0a] font-mono">{storageUsage}</span>
+          </div>
+          <button
+            onClick={handleClearCache}
+            disabled={clearing}
+            className="bz-btn bz-btn-white w-full mt-3 py-1.5 text-xs font-bold"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 inline mr-1.5 ${clearing ? "animate-spin" : ""}`} />
+            {tr(lang, "Clear Temporary Cache", "अस्थायी कैश साफ़ करें")}
+          </button>
+        </div>
+
+        {/* Data Saver Toggles */}
+        <div className="space-y-1.5">
+          <TactileToggleRow
+            label={tr(lang, "Low Data Mode (Compress Previews)", "कम डेटा मोड (डेटा बचत)")}
+            checked={lowData}
+            onChange={setLowData}
+          />
+          <TactileToggleRow
+            label={tr(lang, "Auto-Download Media on Wi-Fi", "Wi-Fi पर स्वतः मीडिया डाउनलोड")}
+            checked={autoDownload}
+            onChange={setAutoDownload}
+          />
+        </div>
+
+        {/* Export Data Backup */}
+        <div className="bz-card p-3.5 bg-[#DCF4E4] border-2 border-[#0a0a0a]">
+          <p className="text-xs font-black text-emerald-950">{tr(lang, "Export Profile & Settings Backup", "प्रोफ़ाइल व सेटिंग्स बैकअप")}</p>
+          <p className="text-[11px] text-emerald-800 mt-1 leading-snug">
+            {tr(lang, "Download your local preferences and configuration safely as a JSON file.", "अपनी सभी सेटिंग्स को एक सुरक्षित JSON फ़ाइल के रूप में डाउनलोड करें।")}
+          </p>
+          <button
+            onClick={handleExportBackup}
+            className="bz-btn bz-btn-white w-full mt-2.5 py-1.5 text-xs font-bold text-emerald-950"
+          >
+            <DownloadCloud className="h-4 w-4 inline mr-1.5" />
+            {tr(lang, "Download Backup (.json)", "बैकअप डाउनलोड करें (.json)")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/* ─── 100% Real Sounds & Ringtone Center ─── */
+const SoundsView = ({ onBack }: { onBack: () => void }) => {
+  const lang = useAppLanguage();
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [volume, setVolume] = useState<number>(() => {
+    const v = localStorage.getItem("buzz:ringtone-volume");
+    return v ? parseInt(v, 10) : 85;
+  });
+  const [messageSound, setMessageSound] = useLocalToggle("buzz-sound-message-sent", true);
+  const [receiveSound, setReceiveSound] = useLocalToggle("buzz-sound-message-recv", true);
+  const [vibrateOnCall, setVibrateOnCall] = useLocalToggle("buzz-vibrate-calls", true);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+
+  const toggleTunePlay = () => {
+    if (isPlaying) {
+      if (audioCtxRef.current) {
+        audioCtxRef.current.close().catch(() => {});
+        audioCtxRef.current = null;
+      }
+      setIsPlaying(false);
+      return;
+    }
+
+    try {
+      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+      const ctx = new AudioContextClass();
+      audioCtxRef.current = ctx;
+
+      const notes = [
+        { f: 587.33, d: 0.45 }, // Saa
+        { f: 659.25, d: 0.4 },  // re
+        { f: 698.46, d: 0.45 }, // ja-
+        { f: 659.25, d: 0.4 },  // haan
+        { f: 587.33, d: 0.6 },  // se
+        { f: 659.25, d: 0.45 }, // ach-
+        { f: 698.46, d: 0.8 },  // cha
+      ];
+
+      let startTime = ctx.currentTime + 0.05;
+      const gainNode = ctx.createGain();
+      gainNode.gain.setValueAtTime((volume / 100) * 0.4, ctx.currentTime);
+      gainNode.connect(ctx.destination);
+
+      notes.forEach((note) => {
+        const osc = ctx.createOscillator();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(note.f, startTime);
+        osc.connect(gainNode);
+        osc.start(startTime);
+        osc.stop(startTime + note.d);
+        startTime += note.d + 0.05;
+      });
+
+      setIsPlaying(true);
+      setTimeout(() => {
+        setIsPlaying(false);
+        if (audioCtxRef.current) {
+          audioCtxRef.current.close().catch(() => {});
+          audioCtxRef.current = null;
+        }
+      }, 4200);
+    } catch {
+      toast.error(tr(lang, "Audio playback error.", "ऑडियो चलाने में समस्या आई।"));
+    }
+  };
+
+  const handleVolumeChange = (newVol: number) => {
+    setVolume(newVol);
+    localStorage.setItem("buzz:ringtone-volume", newVol.toString());
+  };
+
+  return (
+    <div className="flex h-full flex-col border-r-2 border-[#0a0a0a] bg-[#fffbec] pb-16 lg:pb-0 animate-fade-in">
+      <SettingsSubHeader title={tr(lang, "Sounds & Ringtone", "ध्वनि और रिंगटोन")} onBack={onBack} />
+      <div className="flex-1 overflow-y-auto p-4 space-y-3 bz-grid-paper">
+        {/* Ringtone Card */}
+        <div className="bz-card p-3.5 bg-[#FFF6B8] border-2 border-[#0a0a0a]">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2">
+              <div className="grid h-9 w-9 place-items-center rounded-xl border-2 border-[#0a0a0a] bg-white shadow-[0_1px_0_0_#0a0a0a]">
+                <Music className="h-5 w-5 text-[#0a0a0a]" />
+              </div>
+              <div>
+                <p className="text-xs font-black text-[#0a0a0a]">{tr(lang, "Official Call Ringtone", "कॉल रिंगटोन")}</p>
+                <p className="text-[11px] text-[#5b5b55]">{tr(lang, "Saare Jahan Se Achha (Tiranga Swara)", "सारे जहां से अच्छा (तिरंगा धुन)")}</p>
+              </div>
+            </div>
+            <button
+              onClick={toggleTunePlay}
+              className="grid h-9 w-9 place-items-center rounded-xl border-2 border-[#0a0a0a] bg-white shadow-[0_2px_0_0_#0a0a0a] hover:bg-[#FCE314]"
+            >
+              {isPlaying ? <Square className="h-4 w-4 fill-current text-red-600" /> : <Play className="h-4 w-4 fill-current text-emerald-700" />}
+            </button>
+          </div>
+
+          <div className="mt-3 pt-2 border-t border-[#0a0a0a]/20">
+            <div className="flex justify-between text-[11px] font-bold text-[#0a0a0a] mb-1">
+              <span>{tr(lang, "Ringtone Volume", "रिंगटोन आवाज़")}</span>
+              <span>{volume}%</span>
+            </div>
+            <input
+              type="range"
+              min="10"
+              max="100"
+              value={volume}
+              onChange={(e) => handleVolumeChange(parseInt(e.target.value, 10))}
+              className="w-full accent-[#0a0a0a] cursor-pointer"
+            />
+          </div>
+        </div>
+
+        {/* Toggles */}
+        <div className="space-y-1.5">
+          <TactileToggleRow
+            label={tr(lang, "Message Sent Sound (Tick)", "मैसेज भेजने पर टिक ध्वनि")}
+            checked={messageSound}
+            onChange={setMessageSound}
+          />
+          <TactileToggleRow
+            label={tr(lang, "Message Received Sound", "मैसेज आने पर ध्वनि")}
+            checked={receiveSound}
+            onChange={setReceiveSound}
+          />
+          <TactileToggleRow
+            label={tr(lang, "Vibration on Calls & Alerts", "कॉल व अलर्ट पर कंपन (Vibration)")}
+            checked={vibrateOnCall}
+            onChange={setVibrateOnCall}
+          />
         </div>
       </div>
     </div>
