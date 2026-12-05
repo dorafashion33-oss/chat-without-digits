@@ -17,6 +17,8 @@ interface GroupChatWindowProps {
   fetchMembers: (groupId: string) => Promise<GroupMember[]>;
   onAddMember?: (groupId: string, userId: string) => void;
   onRemoveMember?: (groupId: string, userId: string) => void;
+  onUpdateMemberRole?: (groupId: string, userId: string, role: "admin" | "member") => void;
+  onUpdateGroupInfo?: (groupId: string, name: string, description: string) => void;
   onDeleteGroup?: (groupId: string) => void;
   onStartCall?: (userId: string, type: "voice" | "video") => void;
   onStartGroupCall?: (type: "voice" | "video") => void;
@@ -33,12 +35,15 @@ const GroupChatWindow = ({
   fetchMembers,
   onAddMember,
   onRemoveMember,
+  onUpdateMemberRole,
+  onUpdateGroupInfo,
   onDeleteGroup,
   onStartGroupCall,
   onBack,
   profiles,
   onDeleteMessage,
 }: GroupChatWindowProps) => {
+
   const { theme } = useChatTheme();
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<GroupMessage[]>([]);
@@ -339,14 +344,14 @@ const GroupChatWindow = ({
           }}
         />
       )}
-
-      {/* Group Info & Settings Modal */}
+      
+       {/* WhatsApp-Style Proper Group Info & Settings Modal */}
       {showInfo && (
         <Dialog open={showInfo} onOpenChange={setShowInfo}>
           <DialogContent className="max-w-md overflow-hidden p-0 rounded-3xl border-4 border-[#0a0a0a] bg-white shadow-[0_10px_0_0_#0a0a0a]">
             <div className="border-b-2 border-[#0a0a0a] bg-[#FFF6B8] p-4 flex items-center justify-between">
               <DialogTitle className="text-base font-black text-[#0a0a0a] flex items-center gap-2">
-                <Users className="h-5 w-5" /> Group Info
+                <Users className="h-5 w-5" /> Group Info & Settings
               </DialogTitle>
               <button
                 onClick={() => setShowInfo(false)}
@@ -356,65 +361,148 @@ const GroupChatWindow = ({
               </button>
             </div>
 
-            <div className="p-4 space-y-3 bz-grid-paper max-h-[70vh] overflow-y-auto">
+            <div className="p-4 space-y-4 bz-grid-paper max-h-[75vh] overflow-y-auto">
+              {/* Group Header Card */}
               <div className="bz-card p-4 text-center">
-                <div className="grid h-14 w-14 mx-auto place-items-center rounded-2xl border-2 border-[#0a0a0a] bg-[#E2ECFF] shadow-[0_2px_0_0_#0a0a0a] mb-2 font-black">
-                  <Users className="h-7 w-7 text-[#0a0a0a]" />
+                <div className="grid h-16 w-16 mx-auto place-items-center rounded-2xl border-2 border-[#0a0a0a] bg-[#E2ECFF] shadow-[0_2px_0_0_#0a0a0a] mb-2 font-black">
+                  <Users className="h-8 w-8 text-[#0a0a0a]" />
                 </div>
                 <h3 className="text-base font-black text-[#0a0a0a]">{group.name}</h3>
-                <p className="text-xs text-[#5b5b55] mt-1">{group.description || "Buzz Messaging Group"}</p>
+                <p className="text-xs text-[#5b5b55] mt-1">{group.description || "Buzz WhatsApp-Alternative Group"}</p>
+                <span className="inline-block mt-2 text-[10px] font-mono font-bold bg-[#FAF9F6] border border-[#0a0a0a] px-2 py-0.5 rounded-full">
+                  Created by {group.created_by === currentUserId ? "You (Creator)" : "Admin"}
+                </span>
               </div>
 
-              <div>
-                <p className="text-xs font-black text-[#0a0a0a] mb-2">Members ({members.length})</p>
-                <div className="space-y-1.5">
-                  {members.map((m) => {
-                    const profile = (m as any).profiles;
-                    const uName = profile?.display_name || profile?.username || "Member";
-                    const isGroupAdmin = m.role === "admin" || m.user_id === group.created_by;
-                    return (
-                      <div key={m.id} className="bz-card p-2.5 flex items-center justify-between">
-                        <div className="flex items-center gap-2.5">
-                          <div className="grid h-8 w-8 place-items-center rounded-lg border-2 border-[#0a0a0a] gradient-brand text-[10px] font-black text-white">
-                            {uName.slice(0, 2).toUpperCase()}
+              {/* Group Settings: Edit Name & Description (Admin only) */}
+              {(() => {
+                const myMemberRecord = members.find((m) => m.user_id === currentUserId);
+                const isCurrentUserAdmin = myMemberRecord?.role === "admin" || group.created_by === currentUserId;
+                const existingUserIds = new Set(members.map((m) => m.user_id));
+                const eligibleToAdd = profiles.filter((p) => !existingUserIds.has(p.user_id));
+
+                return (
+                  <>
+                    {/* Add Participants Section */}
+                    {isCurrentUserAdmin && onAddMember && (
+                      <div className="bz-card p-3">
+                        <p className="text-xs font-black text-[#0a0a0a] mb-2 flex items-center justify-between">
+                          <span>Add Participants</span>
+                          <span className="text-[10px] text-[#5b5b55] font-mono">{eligibleToAdd.length} available</span>
+                        </p>
+                        {eligibleToAdd.length === 0 ? (
+                          <p className="text-[11px] text-[#5b5b55] font-medium">All your contacts are already in this group.</p>
+                        ) : (
+                          <div className="max-h-32 overflow-y-auto space-y-1.5 pr-1">
+                            {eligibleToAdd.map((p) => (
+                              <div key={p.user_id} className="flex items-center justify-between p-1.5 rounded-lg border border-[#0a0a0a]/15 bg-white">
+                                <span className="text-xs font-bold text-[#0a0a0a] truncate">@{p.username}</span>
+                                <button
+                                  onClick={() => {
+                                    onAddMember(group.id, p.user_id);
+                                    setTimeout(loadData, 300);
+                                  }}
+                                  className="bz-btn bz-btn-yellow px-2 py-1 text-[10px] font-black flex items-center gap-1"
+                                >
+                                  <UserPlus className="h-3 w-3" /> Add
+                                </button>
+                              </div>
+                            ))}
                           </div>
-                          <div>
-                            <p className="text-xs font-black text-[#0a0a0a]">{uName}</p>
-                            <p className="text-[10px] font-mono text-[#5b5b55]">
-                              {isGroupAdmin ? "★ Admin" : "Member"}
-                            </p>
-                          </div>
-                        </div>
-                        {isCreator && m.user_id !== currentUserId && onRemoveMember && (
-                          <button
-                            onClick={() => {
-                              onRemoveMember(group.id, m.user_id);
-                              setTimeout(loadData, 300);
-                            }}
-                            className="rounded-lg border border-red-500 bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-600 hover:bg-red-100"
-                          >
-                            Remove
-                          </button>
                         )}
                       </div>
-                    );
-                  })}
-                </div>
-              </div>
+                    )}
 
-              {isCreator && onDeleteGroup && (
-                <button
-                  onClick={() => {
-                    if (confirm("Are you sure you want to delete this group?")) {
-                      onDeleteGroup(group.id);
-                      setShowInfo(false);
-                    }
-                  }}
-                  className="bz-btn bz-btn-ink w-full py-2.5 text-xs font-black text-red-400 hover:text-red-200 uppercase"
-                >
-                  <Trash2 className="h-4 w-4" /> Delete Group Permanently
-                </button>
-              )}
+                    {/* Members List with WhatsApp-Style Admin Badges & Actions */}
+                    <div>
+                      <p className="text-xs font-black text-[#0a0a0a] mb-2 flex items-center justify-between">
+                        <span>Participants ({members.length})</span>
+                        <span className="text-[10px] text-[#5b5b55] font-mono">
+                          {members.filter((m) => m.role === "admin" || m.user_id === group.created_by).length} Admins
+                        </span>
+                      </p>
+                      <div className="space-y-2">
+                        {members.map((m) => {
+                          const p = (m as any).profile || (m as any).profiles;
+                          const uName = p?.display_name || p?.username || "Member";
+                          const isMemberAdmin = m.role === "admin" || m.user_id === group.created_by;
+                          const isMe = m.user_id === currentUserId;
+
+                          return (
+                            <div key={m.id} className="bz-card p-2.5 flex items-center justify-between">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="grid h-8 w-8 place-items-center rounded-lg border-2 border-[#0a0a0a] gradient-brand text-[10px] font-black text-white shrink-0">
+                                  {uName.slice(0, 2).toUpperCase()}
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="text-xs font-black text-[#0a0a0a] truncate">
+                                    {uName} {isMe && "(You)"}
+                                  </p>
+                                  <div className="flex items-center gap-1 mt-0.5">
+                                    {isMemberAdmin ? (
+                                      <span className="inline-block rounded border border-[#0a0a0a] bg-[#FCE314] px-1.5 py-0.2 text-[9px] font-black text-[#0a0a0a]">
+                                        ★ Group Admin
+                                      </span>
+                                    ) : (
+                                      <span className="text-[10px] font-mono text-[#5b5b55]">Member</span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Admin Management Controls */}
+                              {isCurrentUserAdmin && !isMe && (
+                                <div className="flex items-center gap-1 shrink-0">
+                                  {onUpdateMemberRole && (
+                                    <button
+                                      onClick={() => {
+                                        onUpdateMemberRole(group.id, m.user_id, isMemberAdmin ? "member" : "admin");
+                                        setTimeout(loadData, 300);
+                                      }}
+                                      className="rounded-lg border border-[#0a0a0a] bg-white px-2 py-1 text-[10px] font-bold text-[#0a0a0a] hover:bg-[#FFF6B8]"
+                                      title={isMemberAdmin ? "Dismiss as Admin" : "Make Group Admin"}
+                                    >
+                                      {isMemberAdmin ? "Dismiss Admin" : "Make Admin"}
+                                    </button>
+                                  )}
+                                  {onRemoveMember && (
+                                    <button
+                                      onClick={() => {
+                                        if (confirm(`Remove ${uName} from group?`)) {
+                                          onRemoveMember(group.id, m.user_id);
+                                          setTimeout(loadData, 300);
+                                        }
+                                      }}
+                                      className="rounded-lg border border-red-500 bg-red-50 px-2 py-1 text-[10px] font-bold text-red-600 hover:bg-red-100"
+                                    >
+                                      Remove
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Delete / Exit Group */}
+                    {group.created_by === currentUserId && onDeleteGroup && (
+                      <button
+                        onClick={() => {
+                          if (confirm("Are you sure you want to permanently delete this group?")) {
+                            onDeleteGroup(group.id);
+                            setShowInfo(false);
+                          }
+                        }}
+                        className="bz-btn bz-btn-ink w-full py-2.5 text-xs font-black text-red-400 hover:text-red-200 uppercase"
+                      >
+                        <Trash2 className="h-4 w-4" /> Delete Group Permanently
+                      </button>
+                    )}
+                  </>
+                );
+              })()}
             </div>
           </DialogContent>
         </Dialog>
