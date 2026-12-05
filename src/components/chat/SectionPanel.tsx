@@ -414,72 +414,124 @@ const MomentsPanel = ({
       
       </Dialog>
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-3 bz-grid-paper">
-        {moments.length === 0 ? (
-          <div className="p-8 text-center text-xs font-bold text-[#5b5b55]">
-            {tr(lang, "No moments active yet. Be the first to share one!", "अभी कोई मोमेंट नहीं है। पहला मोमेंट शेयर करें!")}
-          </div>
-        ) : (
-          moments.map((m) => (
-            <div
-              key={m.id}
-              role="button"
-              tabIndex={0}
-              onClick={() => {
-                setViewingMomentId(m.id);
-                setShowViewersList(false);
-                onRecordView(m.id);
-              }}
-              className="bz-card p-3 cursor-pointer hover:bg-white active:scale-[0.99] transition-all shadow-[0_3px_0_0_#0a0a0a] touch-manipulation"
-            >
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  {/* 🇮🇳 Tiranga Moment Rotating Status Ring */}
-                  <div className="relative h-8 w-8 flex items-center justify-center flex-shrink-0">
-                    <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-[#FF9933] via-white to-[#138808] border border-[#0a0a0a] animate-[spin_6s_linear_infinite]" />
-                    <div className="relative h-7 w-7 rounded-full overflow-hidden bg-white z-10">
-                      {m.profile?.avatar_url ? (
-                        <img src={m.profile.avatar_url} alt="" className="h-full w-full object-cover" />
-                      ) : (
-                        <div className="h-full w-full gradient-brand flex items-center justify-center text-[10px] font-black text-white">
-                          {(m.profile?.display_name || m.profile?.username || "U")[0]?.toUpperCase()}
-                        </div>
-                      )}
-                    </div>
+      {/* WhatsApp Status Style Compact Feed */}
+      <div className="flex-1 overflow-y-auto p-3 space-y-4 bz-grid-paper">
+        {/* 1. My Status Compact WhatsApp Row */}
+        {(() => {
+          const myStory = moments.find((m) => m.user_id === currentUserId);
+          return (
+            <div className="bz-card p-3 flex items-center justify-between">
+              <div
+                className="flex items-center gap-3 cursor-pointer flex-1 min-w-0"
+                onClick={() => {
+                  if (myStory) {
+                    setViewingMomentId(myStory.id);
+                    setShowViewersList(false);
+                    onRecordView(myStory.id);
+                  } else {
+                    setIsEditorOpen(true);
+                  }
+                }}
+              >
+                <div className="relative h-12 w-12 flex items-center justify-center shrink-0">
+                  {myStory ? (
+                    <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-[#FF9933] via-white to-[#138808] border-2 border-[#0a0a0a] animate-[spin_8s_linear_infinite]" />
+                  ) : (
+                    <div className="absolute inset-0 rounded-full border-2 border-dashed border-[#0a0a0a] bg-white" />
+                  )}
+                  <div className="relative h-10 w-10 rounded-full overflow-hidden bg-white z-10 flex items-center justify-center gradient-brand text-xs font-black text-white border border-[#0a0a0a]">
+                    {(username || "Me")[0]?.toUpperCase()}
                   </div>
-                  <div>
-                    <span className="text-xs font-black text-[#0a0a0a] block">@{m.profile?.username || "user"}</span>
-                    {m.user_id === currentUserId && (
-                      <span className="text-[9px] font-bold text-emerald-700 bg-emerald-100 px-1 rounded">
-                        {tr(lang, "Your Story", "आपकी स्टोरी")}
-                      </span>
-                    )}
-                  </div>
+                  {!myStory && (
+                    <span className="absolute bottom-0 right-0 h-4 w-4 rounded-full bg-[#138808] text-white text-[10px] font-black grid place-items-center border border-[#0a0a0a] z-20">
+                      +
+                    </span>
+                  )}
                 </div>
-                <span className="text-[10px] font-mono text-[#5b5b55]">
-                  {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-black text-[#0a0a0a]">{tr(lang, "My Status", "मेरा स्टेटस")}</p>
+                  <p className="text-[11px] text-[#5b5b55] truncate font-medium">
+                    {myStory
+                      ? `${myStory.views?.length || myStory.view_count || 0} views · ${formatViewTime(myStory.created_at)}`
+                      : tr(lang, "Tap to add status update", "नया स्टेटस लगाने के लिए टैप करें")}
+                  </p>
+                </div>
               </div>
 
-              {m.image_url && (
-                <img src={m.image_url} alt="" className="w-full max-h-40 rounded-xl object-cover border-2 border-[#0a0a0a] mb-2" />
-              )}
-              {m.text && <p className="text-xs font-semibold text-[#0a0a0a]">{m.text}</p>}
-              <div className="mt-2 flex items-center justify-between text-[10px] font-mono font-bold text-[#5b5b55]">
-                {m.user_id === currentUserId ? (
-                  <span className="flex items-center gap-1 text-emerald-800">
-                    <Eye className="h-3 w-3" /> {m.views?.length || m.view_count || 0} {tr(lang, "views", "देखा")}
-                  </span>
-                ) : (
-                  <span className="text-[10px] text-purple-700 font-bold">
-                    ✨ @{m.profile?.username || "buzz"}
-                  </span>
-                )}
-                <span className="text-blue-600 font-bold">{tr(lang, "Tap to view story ›", "स्टोरी देखें ›")}</span>
-              </div>
+              <button
+                onClick={() => setIsEditorOpen(true)}
+                className="bz-btn bz-btn-yellow p-2 rounded-xl shrink-0"
+                title="Add Status"
+              >
+                <Camera className="h-4 w-4" />
+              </button>
             </div>
-          ))
-        )}
+          );
+        })()}
+
+        {/* 2. Recent Updates Section Header */}
+        <div className="px-1">
+          <p className="text-[11px] font-mono font-black uppercase text-[#5b5b55] tracking-wider">
+            {tr(lang, "Recent updates", "हालिया स्टेटस")}
+          </p>
+        </div>
+
+        {/* 3. Other Users Statuses - Sleek WhatsApp Rows (No Giant Box) */}
+        {(() => {
+          const otherMoments = moments.filter((m) => m.user_id !== currentUserId);
+          if (otherMoments.length === 0) {
+            return (
+              <div className="p-6 text-center text-xs font-bold text-[#5b5b55]">
+                {tr(lang, "No recent updates from contacts", "संपर्कों से अभी कोई नया स्टेटस नहीं है")}
+              </div>
+            );
+          }
+
+          return (
+            <div className="space-y-1.5">
+              {otherMoments.map((m) => (
+                <div
+                  key={m.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
+                    setViewingMomentId(m.id);
+                    setShowViewersList(false);
+                    onRecordView(m.id);
+                  }}
+                  className="bz-card p-2.5 cursor-pointer hover:bg-white active:scale-[0.99] transition-all flex items-center justify-between"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    {/* Compact Tiranga Ring Avatar */}
+                    <div className="relative h-11 w-11 flex items-center justify-center shrink-0">
+                      <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-[#FF9933] via-white to-[#138808] border-2 border-[#0a0a0a]" />
+                      <div className="relative h-9 w-9 rounded-full overflow-hidden bg-white z-10">
+                        {m.profile?.avatar_url ? (
+                          <img src={m.profile.avatar_url} alt="" className="h-full w-full object-cover" />
+                        ) : (
+                          <div className="h-full w-full gradient-brand flex items-center justify-center text-xs font-black text-white">
+                            {(m.profile?.display_name || m.profile?.username || "U")[0]?.toUpperCase()}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-black text-[#0a0a0a] truncate">
+                        {m.profile?.display_name || `@${m.profile?.username || "user"}`}
+                      </p>
+                      <p className="text-[10px] font-mono text-[#5b5b55]">
+                        {formatViewTime(m.created_at)}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="text-[11px] font-bold text-blue-600 shrink-0">
+                    {tr(lang, "View ›", "देखें ›")}
+                  </span>
+                </div>
+              ))}
+            </div>
+          );
+        })()}
       </div>
 
       {viewingMoment && (
