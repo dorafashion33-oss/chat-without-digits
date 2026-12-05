@@ -106,8 +106,8 @@ const Index = () => {
       syncPush(currentUserId);
       runAutoCleanup(currentUserId);
 
-      // Agar user ne abhi tak notification permission decide nahi ki hai
-      if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "default") {
+       // Har baar check karega: jab tak permission granted na ho, user ko prompt dikhega
+      if (typeof window !== "undefined" && "Notification" in window && Notification.permission !== "granted") {
         setShowPushPrompt(true);
       }
     }
@@ -383,28 +383,28 @@ const Index = () => {
             isMobileChatOpen ? "hidden lg:block" : "block"
           }`}
         >
-          {/* Notification Opt-in Banner */}
+         {/* Persistent Permissions Opt-in Banner - Reminds user on every visit until granted */}
           {showPushPrompt && (
-            <div className="relative z-50 flex items-center justify-between border-b border-amber-500/20 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent px-4 py-2.5 text-xs">
+            <div className="relative z-50 flex items-center justify-between border-b-2 border-[#0a0a0a] bg-[#FFF6B8] px-4 py-2.5 text-xs text-[#0a0a0a] shadow-sm">
               <div className="flex items-center gap-2">
-                <Bell className="h-4 w-4 text-amber-500 animate-pulse" />
-                <span className="font-medium text-foreground">
-                  Get notified of new messages & calls.
+                <Bell className="h-4 w-4 text-[#0a0a0a] animate-bounce shrink-0" />
+                <span className="font-bold text-[11px] leading-tight text-[#0a0a0a]">
+                  Allow Notifications & Calls: Get background rings when closed.
                 </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   onClick={handleEnablePushNotification}
-                  className="rounded-full bg-amber-500 px-3 py-1 font-bold text-black transition-all hover:bg-amber-400 active:scale-95"
+                  className="bz-btn bz-btn-ink px-2.5 py-1 text-[11px] font-black uppercase text-amber-300 shadow-[0_2px_0_0_#0a0a0a]"
                 >
-                  Turn On
+                  Allow Now
                 </button>
                 <button
                   onClick={() => setShowPushPrompt(false)}
-                  className="text-muted-foreground hover:text-foreground"
+                  className="p-1 hover:bg-black/10 rounded-lg text-[#0a0a0a]"
                   aria-label="Dismiss"
                 >
-                  <X className="h-4 w-4" />
+                  <X className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>
