@@ -140,6 +140,21 @@ export function useGroups(currentUserId: string | undefined) {
     else toast.success("Member removed from group");
   }, []);
 
+  const leaveGroup = useCallback(async (groupId: string) => {
+    if (!currentUserId) return;
+    const { error } = await supabase
+      .from("group_members")
+      .delete()
+      .eq("group_id", groupId)
+      .eq("user_id", currentUserId);
+    if (error) {
+      toast.error("Failed to leave group: " + error.message);
+    } else {
+      toast.success("You left the group");
+      fetchGroups();
+    }
+  }, [currentUserId, fetchGroups]);
+
   const updateMemberRole = useCallback(async (groupId: string, userId: string, role: "admin" | "member") => {
     const { error } = await supabase
       .from("group_members")
@@ -176,8 +191,8 @@ export function useGroups(currentUserId: string | undefined) {
     toast.success("Group deleted");
   }, [fetchGroups]);
 
-  return {
+    return {
     groups, loading, createGroup, fetchGroupMessages, sendGroupMessage, deleteGroupMessage,
-    fetchGroupMembers, addMember, removeMember, updateMemberRole, updateGroupInfo, deleteGroup, refetch: fetchGroups,
+    fetchGroupMembers, addMember, removeMember, leaveGroup, updateMemberRole, updateGroupInfo, deleteGroup, refetch: fetchGroups,
   };
 }
