@@ -1,4 +1,4 @@
-import { Search, MessageSquarePlus, Menu, Settings, User, Moon, Sun, Users, LogOut, Pin, PinOff, FolderPlus, MoreVertical, Check, X, Download, Trash2, Eraser, VolumeX, Volume2 } from "lucide-react";
+import { Search, MessageSquarePlus, Menu, Settings, User, Moon, Sun, Users, LogOut, Pin, PinOff, FolderPlus, MoreVertical, Check, X, Download, Trash2, Eraser, VolumeX, Volume2, Lock, Unlock, Plus } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useTheme } from "next-themes";
 import { supabase } from "@/integrations/supabase/client";
@@ -67,6 +67,8 @@ const ChatSidebar = ({
   const [pinDialogOpen, setPinDialogOpen] = useState(false);
   const [enteredPin, setEnteredPin] = useState("");
   const [isSettingNewPin, setIsSettingNewPin] = useState(false);
+  const [showHidePickerModal, setShowHidePickerModal] = useState(false);
+  const [hidePickerSearch, setHidePickerSearch] = useState("");
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
   const { theme, setTheme } = useTheme();
@@ -109,11 +111,21 @@ const ChatSidebar = ({
       const matchesSearch = name.toLowerCase().includes(searchQuery.toLowerCase());
       if (!matchesSearch) return false;
 
+      if (vaultUnlocked) return true; // Vault me sabhi locked chats dikhayein
       if (activeFolder === "All") return true;
       if (activeFolder === "Unread") return t.unreadCount > 0;
       return assignments[t.id] === activeFolder;
     });
   }, [threads, searchQuery, activeFolder, assignments, lockedChatIds, vaultUnlocked]);
+
+  // List of active conversations that can be chosen to hide
+  const availableToHide = useMemo(() => {
+    return threads.filter((t) => {
+      if (lockedChatIds.includes(t.id)) return false;
+      const name = t.profile?.display_name || t.profile?.username || "";
+      return name.toLowerCase().includes(hidePickerSearch.toLowerCase());
+    });
+  }, [threads, lockedChatIds, hidePickerSearch]);
 
   const { pinnedThreads, otherThreads } = useMemo(() => {
     const p: ChatThread[] = [];
@@ -137,6 +149,17 @@ const ChatSidebar = ({
     });
   };
 
+    const handleHideChat = (threadId: string, name: string) => {
+    setLockedChatIds((prev) => (prev.includes(threadId) ? prev : [...prev, threadId]));
+    toast.success(`@${name} hidden in Vault 🔒`);
+    setShowHidePickerModal(false);
+  };
+
+  const handleUnhideChat = (threadId: string, name: string) => {
+    setLockedChatIds((prev) => prev.filter((id) => id !== threadId));
+    toast.success(`@${name} unhidden & restored 🔓`);
+  };
+
   const handleVerifyOrSetPin = () => {
     if (enteredPin.length < 4) {
       toast.error("Please enter a 4-digit PIN");
@@ -150,6 +173,7 @@ const ChatSidebar = ({
       setPinDialogOpen(false);
       setEnteredPin("");
       setVaultUnlocked(true);
+      setShowHidePickerModal(true); // PIN daalne ke baad username choose karne ka popup
       return;
     }
     if (savedPin === enteredPin) {
@@ -157,12 +181,13 @@ const ChatSidebar = ({
       setPinDialogOpen(false);
       setEnteredPin("");
       toast.success("Vault Unlocked! Secret chats visible 🔓");
+      setShowHidePickerModal(true); // PIN daalne ke baad username choose karne ka popup
     } else {
       toast.error("Incorrect PIN. Try again.");
       setEnteredPin("");
     }
   };
-
+      
   const togglePin = (id: string) => {
     setPinned((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
     toast.success(pinned.includes(id) ? "Chat unpinned" : "Chat pinned");
@@ -237,31 +262,53 @@ const ChatSidebar = ({
         })}
       </div>
 
-       {/* WhatsApp-Style Locked Chats Bar */}
+              {/* WhatsApp-Style Locked Chats Bar */}
       <div className="px-2 pt-2">
-        <button
-          onClick={() => {
-            if (vaultUnlocked) {
-              setVaultUnlocked(false);
-              toast.info("Vault Locked 🔒");
-            } else {
+        {vaultUnlocked ? (
+          <div className="p-2.5 rounded-2xl border-2 border-[#0a0a0a] bg-[#0a0a0a] text-white shadow-[0_3px_0_0_#0a0a0a] space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-1.5 text-xs font-black text-[#FFF6B8]">
+                <span>🔓</span>
+                <span>Secret Vault ({lockedChatIds.length} Hidden)</span>
+              </span>
+              <button
+                onClick={() => {
+                  setVaultUnlocked(false);
+                  toast.info("Vault Locked 🔒");
+                }}
+                className="bz-btn bz-btn-yellow text-[10px] font-black px-2.5 py-1"
+              >
+                Lock 🔒
+              </button>
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setShowHidePickerModal(true)}
+                className="flex-1 py-1.5 px-2 rounded-xl bg-white text-[#0a0a0a] text-[11px] font-black border border-white hover:bg-[#FFF6B8] transition-all flex items-center justify-center gap-1"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Hide a Chat (+ चैट छुपाएं)
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            onClick={() => {
               setEnteredPin("");
               setIsSettingNewPin(!localStorage.getItem(VAULT_PIN_KEY));
               setPinDialogOpen(true);
-            }
-          }}
-          className={`w-full flex items-center justify-between p-2.5 rounded-xl border-2 border-[#0a0a0a] text-xs font-black transition-all ${
-            vaultUnlocked ? "bg-[#0a0a0a] text-white" : "bg-[#FFF6B8] text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a]"
-          }`}
-        >
-          <span className="flex items-center gap-2">
-            <span>{vaultUnlocked ? "🔓" : "🔒"}</span>
-            <span>{vaultUnlocked ? "Hide Locked Chats (Lock Again)" : "Locked & Hidden Chats"}</span>
-          </span>
-          <span className="font-mono text-[10px] bg-white/80 text-[#0a0a0a] px-2 py-0.5 rounded-md border border-[#0a0a0a]">
-            {lockedChatIds.length} hidden
-          </span>
-        </button>
+            }}
+            className="w-full flex items-center justify-between p-2.5 rounded-xl border-2 border-[#0a0a0a] text-xs font-black bg-[#FFF6B8] text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a] hover:bg-[#ffea79] transition-all active:translate-y-0.5"
+          >
+            <span className="flex items-center gap-2">
+              <span>🔒</span>
+              <span>Locked & Hidden Chats</span>
+            </span>
+            <span className="font-mono text-[10px] bg-white text-[#0a0a0a] px-2 py-0.5 rounded-md border border-[#0a0a0a]">
+              {lockedChatIds.length} hidden
+            </span>
+          </button>
+        )}
       </div>
 
       {/* Secret PIN Dialog */}
@@ -287,6 +334,90 @@ const ChatSidebar = ({
               className="bz-btn bz-btn-yellow w-full py-2 text-xs font-black"
             >
               {isSettingNewPin ? "Save Secret PIN" : "Unlock Vault"}
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* 🔒 Choose Chat to Hide Modal (With "Not Now / Abhi Nahi" Option) */}
+      <Dialog open={showHidePickerModal} onOpenChange={setShowHidePickerModal}>
+        <DialogContent className="max-w-sm rounded-3xl border-4 border-[#0a0a0a] bg-[#fffbec] p-5 shadow-[0_8px_0_0_#0a0a0a] max-h-[85vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="text-base font-black text-[#0a0a0a] flex items-center justify-between">
+              <span className="flex items-center gap-2">
+                <Lock className="h-4 w-4 text-amber-600" />
+                Hide a Chat (चैट छुपाएं)
+              </span>
+            </DialogTitle>
+            <p className="text-xs font-semibold text-[#5b5b55] text-left pt-1">
+              Select a username/chat to hide in your secret PIN-protected vault.
+            </p>
+          </DialogHeader>
+
+          {/* Search box for selecting chat */}
+          <div className="pt-2">
+            <div className="flex items-center gap-2 rounded-xl border-2 border-[#0a0a0a] bg-white px-3 py-1.5 shadow-[0_2px_0_0_#0a0a0a]">
+              <Search className="h-3.5 w-3.5 text-[#0a0a0a]/50" />
+              <input
+                type="text"
+                placeholder="Search @username to hide..."
+                value={hidePickerSearch}
+                onChange={(e) => setHidePickerSearch(e.target.value)}
+                className="w-full bg-transparent text-xs font-bold outline-none"
+              />
+            </div>
+          </div>
+
+          {/* List of active unhidden chats */}
+          <div className="flex-1 overflow-y-auto space-y-2 py-3 min-h-[160px] max-h-[260px] no-scrollbar">
+            {availableToHide.length === 0 ? (
+              <div className="py-8 text-center text-xs font-bold text-[#5b5b55]">
+                {threads.length === 0 ? "No active conversations found" : "No matching chats to hide"}
+              </div>
+            ) : (
+              availableToHide.map((t) => {
+                const name = t.profile?.display_name || t.profile?.username || "Unknown";
+                return (
+                  <div
+                    key={t.id}
+                    onClick={() => handleHideChat(t.id, name)}
+                    className="flex items-center justify-between p-2.5 rounded-2xl border-2 border-[#0a0a0a] bg-white hover:bg-[#FFF6B8] cursor-pointer transition-all shadow-[0_2px_0_0_#0a0a0a] active:translate-y-0.5"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="h-9 w-9 rounded-full border-2 border-[#0a0a0a] overflow-hidden bg-white shrink-0 flex items-center justify-center font-black text-xs">
+                        {t.profile?.avatar_url ? (
+                          <img src={t.profile.avatar_url} alt="" className="h-full w-full object-cover" />
+                        ) : (
+                          name.slice(0, 2).toUpperCase()
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-black text-[#0a0a0a] truncate">@{name}</p>
+                        <p className="text-[10px] text-[#5b5b55] truncate">{t.messages[t.messages.length - 1]?.text || "No messages"}</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="bz-btn bz-btn-yellow text-[10px] px-2.5 py-1 font-black shrink-0"
+                    >
+                      Hide 🔒
+                    </button>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* "Not Now / Abhi Nahi" Option */}
+          <div className="pt-2 border-t-2 border-[#0a0a0a]/15 flex gap-2">
+            <button
+              onClick={() => {
+                setShowHidePickerModal(false);
+                setHidePickerSearch("");
+              }}
+              className="bz-btn bz-btn-white w-full py-2 text-xs font-black shadow-[0_2px_0_0_#0a0a0a]"
+            >
+              Not Now (अभी नहीं करना है)
             </button>
           </div>
         </DialogContent>
@@ -403,7 +534,25 @@ const ChatSidebar = ({
                         <MoreVertical className="h-4 w-4" />
                       </button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-48 rounded-xl border-2 border-[#0a0a0a] bg-white p-1 shadow-[0_4px_0_0_#0a0a0a]">
+                   <DropdownMenuContent align="end" className="w-48 rounded-xl border-2 border-[#0a0a0a] bg-white p-1 shadow-[0_4px_0_0_#0a0a0a]">
+                      {vaultUnlocked ? (
+                        <DropdownMenuItem
+                          onClick={() => handleUnhideChat(t.id, name)}
+                          className="cursor-pointer gap-2 rounded-lg text-xs font-bold text-[#0a0a0a] hover:bg-[#FFF6B8]"
+                        >
+                          <Unlock className="h-3.5 w-3.5 text-emerald-600" />
+                          Unhide Chat (अनहाइड करें 🔓)
+                        </DropdownMenuItem>
+                      ) : (
+                        <DropdownMenuItem
+                          onClick={() => handleToggleLock(t.id)}
+                          className="cursor-pointer gap-2 rounded-lg text-xs font-bold text-[#0a0a0a] hover:bg-[#FFF6B8]"
+                        >
+                          <Lock className="h-3.5 w-3.5 text-amber-600" />
+                          Hide Chat (चैट छुपाएं 🔒)
+                        </DropdownMenuItem>
+                      )}
+
                       <DropdownMenuItem
                         onClick={() => togglePin(t.id)}
                         className="cursor-pointer gap-2 rounded-lg text-xs font-bold text-[#0a0a0a] hover:bg-[#FFF6B8]"
