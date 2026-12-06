@@ -317,11 +317,11 @@ const GroupSidebar = ({ groups, activeGroupId, onSelectGroup, onCreateGroup, onB
                   <div className="flex items-center justify-between">
                     <p className="truncate text-xs font-black text-[#0a0a0a]">{group.name}</p>
                     <span className="font-mono text-[9px] text-[#5b5b55]">
-                      {new Date(group.updated_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                      {new Date(group.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                     </span>
                   </div>
                   <p className="truncate text-[11px] text-[#5b5b55]">
-                    {group.last_message || group.description || "Tap to chat..."}
+                    {group.description || "Tap to chat..."}
                   </p>
                 </div>
               </div>
