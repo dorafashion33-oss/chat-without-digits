@@ -8,3 +8,4 @@
 - Direct and group chat wallpapers render in a fixed layer behind the independently scrolling message list, so selected images stay stable while reading history.
 - QR login sends per-request ECDH/AES-GCM encrypted session grants over Realtime, while restore is gated by persistent opt-in or the current browser session, so bearer tokens stay private and unchecked logins expire with the browser session.
 - Personal QR scanning and scan-to-chat stay in a dedicated `BuzzQrScannerDialog`, separate from linked-device authorization, so QR actions cannot mix identity lookup with session pairing.
+- Root React render errors must show a branded recovery screen, and `index.html` must retain a static startup fallback for entry-script failures.
