@@ -345,34 +345,186 @@ const GroupChatWindow = ({
         />
       )}
       
-       {/* WhatsApp-Style Proper Group Info & Settings Modal */}
+              {/* WhatsApp-Style Proper Group Info with 3 Tabs: Members | Media | Settings */}
       {showInfo && (
         <Dialog open={showInfo} onOpenChange={setShowInfo}>
-          <DialogContent className="max-w-md overflow-hidden p-0 rounded-3xl border-4 border-[#0a0a0a] bg-white shadow-[0_10px_0_0_#0a0a0a]">
-            <div className="border-b-2 border-[#0a0a0a] bg-[#FFF6B8] p-4 flex items-center justify-between">
-              <DialogTitle className="text-base font-black text-[#0a0a0a] flex items-center gap-2">
-                <Users className="h-5 w-5" /> Group Info & Settings
-              </DialogTitle>
+          <DialogContent className="max-w-md overflow-hidden p-0 rounded-3xl border-4 border-[#0a0a0a] bg-[#FAF9F6] shadow-[0_10px_0_0_#0a0a0a]">
+            {/* WhatsApp Group Top Header */}
+            <div className="border-b-2 border-[#0a0a0a] bg-[#FFF8C5] p-4 text-center relative">
               <button
                 onClick={() => setShowInfo(false)}
-                className="grid h-7 w-7 place-items-center rounded-lg border-2 border-[#0a0a0a] bg-white text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a]"
+                className="absolute left-4 top-4 grid h-8 w-8 place-items-center rounded-lg border-2 border-[#0a0a0a] bg-white text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a]"
               >
-                <X className="h-4 w-4" />
+                <ArrowLeft className="h-4 w-4" />
               </button>
+              
+              <div className="grid h-20 w-20 mx-auto place-items-center rounded-full border-3 border-[#0a0a0a] bg-[#E2ECFF] shadow-[0_3px_0_0_#0a0a0a] mb-2">
+                <Users className="h-10 w-10 text-[#0a0a0a]" />
+              </div>
+              <h3 className="text-base font-black text-[#0a0a0a]">{group.name}</h3>
+              <p className="text-xs font-mono text-[#5b5b55] mt-0.5">Group • {members.length} members</p>
+              <p className="text-xs text-emerald-800 font-bold mt-1 cursor-pointer hover:underline">
+                {group.description || "+ Add group description"}
+              </p>
             </div>
 
-            <div className="p-4 space-y-4 bz-grid-paper max-h-[75vh] overflow-y-auto">
-              {/* Group Header Card */}
-              <div className="bz-card p-4 text-center">
-                <div className="grid h-16 w-16 mx-auto place-items-center rounded-2xl border-2 border-[#0a0a0a] bg-[#E2ECFF] shadow-[0_2px_0_0_#0a0a0a] mb-2 font-black">
-                  <Users className="h-8 w-8 text-[#0a0a0a]" />
+            {/* WhatsApp 3 Tab Headers */}
+            <div className="grid grid-cols-3 border-b-2 border-[#0a0a0a] bg-white text-center text-xs font-black">
+              {(["members", "media", "settings"] as const).map((tab) => (
+                <button
+                  key={tab}
+                  onClick={() => setActiveInfoTab(tab)}
+                  className={`py-2.5 capitalize transition-all border-b-2 ${
+                    activeInfoTab === tab
+                      ? "border-[#0a0a0a] bg-[#FFF6B8] text-[#0a0a0a]"
+                      : "border-transparent text-[#5b5b55] hover:bg-[#fffbec]"
+                  }`}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
+
+            <div className="p-4 space-y-4 max-h-[60vh] overflow-y-auto bz-grid-paper">
+              {/* TAB 1: MEMBERS */}
+              {activeInfoTab === "members" && (
+                <>
+                  {/* Member count and Add Participants */}
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-[#0a0a0a]">{members.length} members</span>
+                    {isCurrentUserAdmin && (
+                      <button
+                        onClick={() => setShowAddParticipant(true)}
+                        className="text-xs font-bold text-emerald-800 flex items-center gap-1 hover:underline"
+                      >
+                        <UserPlus className="h-3.5 w-3.5" /> Add
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    {members.map((m) => {
+                      const p = (m as any).profile || (m as any).profiles;
+                      const uName = p?.display_name || p?.username || "Member";
+                      const isMemberAdmin = m.role === "admin" || m.user_id === group.created_by;
+                      const isMe = m.user_id === currentUserId;
+
+                      return (
+                        <div key={m.id} className="bz-card p-2.5 flex items-center justify-between">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="grid h-9 w-9 place-items-center rounded-full border-2 border-[#0a0a0a] bg-[#FFF6B8] text-xs font-black text-[#0a0a0a] shrink-0">
+                              {uName.slice(0, 2).toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-black text-[#0a0a0a] truncate">
+                                {isMe ? "You" : uName}
+                              </p>
+                              <p className="text-[10px] text-[#5b5b55] font-mono">@{p?.username || "buzz"}</p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            {isMemberAdmin && (
+                              <span className="rounded-md border border-emerald-800 bg-emerald-50 px-2 py-0.5 text-[10px] font-black text-emerald-900">
+                                Group Admin
+                              </span>
+                            )}
+                            {isCurrentUserAdmin && !isMe && (
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <button className="grid h-7 w-7 place-items-center rounded border border-[#0a0a0a] bg-white">
+                                    <MoreVertical className="h-3.5 w-3.5" />
+                                  </button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="bg-white border-2 border-[#0a0a0a]">
+                                  <DropdownMenuItem onClick={() => onUpdateMemberRole?.(group.id, m.user_id, isMemberAdmin ? "member" : "admin")}>
+                                    {isMemberAdmin ? "Dismiss as admin" : "Make group admin"}
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem className="text-red-600" onClick={() => onRemoveMember?.(group.id, m.user_id)}>
+                                    Remove @{p?.username}
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+
+              {/* TAB 2: MEDIA */}
+              {activeInfoTab === "media" && (
+                <div className="space-y-3">
+                  <div className="bz-card p-3 flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-black text-[#0a0a0a]">Media, links and docs</p>
+                      <p className="text-[10px] font-mono text-[#5b5b55]">3 files shared</p>
+                    </div>
+                    <span className="text-xs font-black text-[#0a0a0a]">→</span>
+                  </div>
+                  <div className="bz-card p-3 flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-black text-[#0a0a0a]">Manage storage</p>
+                      <p className="text-[10px] font-mono text-[#5b5b55]">1.4 MB used in this chat</p>
+                    </div>
+                  </div>
                 </div>
-                <h3 className="text-base font-black text-[#0a0a0a]">{group.name}</h3>
-                <p className="text-xs text-[#5b5b55] mt-1">{group.description || "Buzz WhatsApp-Alternative Group"}</p>
-                <span className="inline-block mt-2 text-[10px] font-mono font-bold bg-[#FAF9F6] border border-[#0a0a0a] px-2 py-0.5 rounded-full">
-                  Created by {group.created_by === currentUserId ? "You (Creator)" : "Admin"}
-                </span>
-              </div>
+              )}
+
+              {/* TAB 3: SETTINGS (Exact Screenshot 2 & 3) */}
+              {activeInfoTab === "settings" && (
+                <div className="space-y-2">
+                  <div className="bz-card p-3 flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-black text-[#0a0a0a]">Notifications</p>
+                      <p className="text-[10px] text-[#5b5b55]">All</p>
+                    </div>
+                  </div>
+                  <div className="bz-card p-3 flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-black text-[#0a0a0a]">Encryption</p>
+                      <p className="text-[10px] text-[#5b5b55]">Messages and calls are end-to-end encrypted.</p>
+                    </div>
+                  </div>
+                  <div className="bz-card p-3 flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-black text-[#0a0a0a]">Disappearing messages</p>
+                      <p className="text-[10px] text-[#5b5b55]">Off</p>
+                    </div>
+                  </div>
+                  <div className="bz-card p-3 flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-black text-[#0a0a0a]">Chat lock</p>
+                      <p className="text-[10px] text-[#5b5b55]">Lock and hide this chat on this device</p>
+                    </div>
+                    <input type="checkbox" className="h-4 w-4 rounded accent-[#0a0a0a]" />
+                  </div>
+
+                  {/* Exit / Delete Group Actions */}
+                  <div className="pt-2 space-y-2">
+                    <button
+                      onClick={() => onLeaveGroup?.(group.id)}
+                      className="bz-btn w-full py-2.5 text-xs font-black text-red-600 bg-red-50 border-2 border-red-400 hover:bg-red-100 flex items-center justify-center gap-2"
+                    >
+                      <LogOut className="h-4 w-4" /> Leave group
+                    </button>
+                    {isCurrentUserAdmin && (
+                      <button
+                        onClick={() => onDeleteGroup?.(group.id)}
+                        className="bz-btn bz-btn-ink w-full py-2.5 text-xs font-black text-red-400 hover:text-red-200 flex items-center justify-center gap-2"
+                      >
+                        <Trash2 className="h-4 w-4" /> Delete group permanently
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
 
               {/* Group Settings: Edit Name & Description (Admin only) */}
               {(() => {
