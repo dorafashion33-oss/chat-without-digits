@@ -100,32 +100,81 @@ const ChatSidebar = ({
 
   const allFolders = useMemo(() => ["All", "Unread", ...DEFAULT_FOLDERS, ...customFolders], [customFolders]);
 
-  // Filter out locked chats from normal view unless Vault is unlocked or viewing Locked tab
+    // Filter out locked chats from normal view unless Vault is unlocked.
+  // When Vault is unlocked, reconstruct and show ALL locked profiles even if they don't have past messages yet!
   const filtered = useMemo(() => {
+    if (vaultUnlocked) {
+      return lockedChatIds
+        .map((id) => {
+          const existing = threads.find((t) => t.id === id);
+          if (existing) return existing;
+          const p = profiles.find((prof) => prof.user_id === id);
+          return {
+            id,
+            profile: p,
+            messages: [],
+            unreadCount: 0,
+          } as ChatThread;
+        })
+        .filter((t) => {
+          const name = t.profile?.display_name || t.profile?.username || "";
+          return name.toLowerCase().includes(searchQuery.toLowerCase());
+        });
+    }
+
+    // Normal view: Locked chats are 100% hidden
     return threads.filter((t) => {
       const isLocked = lockedChatIds.includes(t.id);
-      if (isLocked && !vaultUnlocked) return false; // HIDE LOCKED CHATS COMPLETELY
-      if (!isLocked && vaultUnlocked) return false; // When viewing vault, only show locked
+      if (isLocked) return false;
 
       const name = t.profile?.display_name || t.profile?.username || "";
       const matchesSearch = name.toLowerCase().includes(searchQuery.toLowerCase());
       if (!matchesSearch) return false;
 
-      if (vaultUnlocked) return true; // Vault me sabhi locked chats dikhayein
       if (activeFolder === "All") return true;
       if (activeFolder === "Unread") return t.unreadCount > 0;
       return assignments[t.id] === activeFolder;
     });
-  }, [threads, searchQuery, activeFolder, assignments, lockedChatIds, vaultUnlocked]);
+  }, [threads, profiles, searchQuery, activeFolder, assignments, lockedChatIds, vaultUnlocked]);
 
-  // List of active conversations that can be chosen to hide
+  // Universal search: Buzz ke sabhi registered users (profiles) + active threads jinhe hide kiya ja sake
   const availableToHide = useMemo(() => {
-    return threads.filter((t) => {
-      if (lockedChatIds.includes(t.id)) return false;
-      const name = t.profile?.display_name || t.profile?.username || "";
-      return name.toLowerCase().includes(hidePickerSearch.toLowerCase());
+    const query = hidePickerSearch.trim().toLowerCase();
+    const map = new Map<string, { id: string; profile?: DbProfile; lastMsg?: string }>();
+
+    // 1. Existing active conversations
+    for (const t of threads) {
+      if (!lockedChatIds.includes(t.id)) {
+        map.set(t.id, {
+          id: t.id,
+          profile: t.profile,
+          lastMsg: t.messages[t.messages.length - 1]?.text || "Active chat",
+        });
+      }
+    }
+
+    // 2. All registered Buzz profiles (search any @username)
+    for (const p of profiles) {
+      if (p.username !== username && !lockedChatIds.includes(p.user_id)) {
+        if (!map.has(p.user_id)) {
+          map.set(p.user_id, {
+            id: p.user_id,
+            profile: p,
+            lastMsg: p.bio || "Buzz user",
+          });
+        }
+      }
+    }
+
+    const all = Array.from(map.values());
+    if (!query) return all;
+
+    return all.filter((item) => {
+      const u = item.profile?.username?.toLowerCase() || "";
+      const d = item.profile?.display_name?.toLowerCase() || "";
+      return u.includes(query) || d.includes(query);
     });
-  }, [threads, lockedChatIds, hidePickerSearch]);
+  }, [threads, profiles, username, lockedChatIds, hidePickerSearch]);
 
   const { pinnedThreads, otherThreads } = useMemo(() => {
     const p: ChatThread[] = [];
@@ -176,12 +225,15 @@ const ChatSidebar = ({
       setShowHidePickerModal(true); // PIN daalne ke baad username choose karne ka popup
       return;
     }
-    if (savedPin === enteredPin) {
+        if (savedPin === enteredPin) {
       setVaultUnlocked(true);
       setPinDialogOpen(false);
       setEnteredPin("");
       toast.success("Vault Unlocked! Secret chats visible 🔓");
-      setShowHidePickerModal(true); // PIN daalne ke baad username choose karne ka popup
+      // Agar pehle se koi chat hide nahi hai, tabhi search picker modal turant open karein
+      if (lockedChatIds.length === 0) {
+        setShowHidePickerModal(true);
+      }
     } else {
       toast.error("Incorrect PIN. Try again.");
       setEnteredPin("");
@@ -375,25 +427,26 @@ const ChatSidebar = ({
                 {threads.length === 0 ? "No active conversations found" : "No matching chats to hide"}
               </div>
             ) : (
-              availableToHide.map((t) => {
-                const name = t.profile?.display_name || t.profile?.username || "Unknown";
+                            availableToHide.map((item) => {
+                const name = item.profile?.display_name || item.profile?.username || "Unknown";
+                const uname = item.profile?.username || name;
                 return (
                   <div
-                    key={t.id}
-                    onClick={() => handleHideChat(t.id, name)}
+                    key={item.id}
+                    onClick={() => handleHideChat(item.id, uname)}
                     className="flex items-center justify-between p-2.5 rounded-2xl border-2 border-[#0a0a0a] bg-white hover:bg-[#FFF6B8] cursor-pointer transition-all shadow-[0_2px_0_0_#0a0a0a] active:translate-y-0.5"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="h-9 w-9 rounded-full border-2 border-[#0a0a0a] overflow-hidden bg-white shrink-0 flex items-center justify-center font-black text-xs">
-                        {t.profile?.avatar_url ? (
-                          <img src={t.profile.avatar_url} alt="" className="h-full w-full object-cover" />
+                        {item.profile?.avatar_url ? (
+                          <img src={item.profile.avatar_url} alt="" className="h-full w-full object-cover" />
                         ) : (
                           name.slice(0, 2).toUpperCase()
                         )}
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs font-black text-[#0a0a0a] truncate">@{name}</p>
-                        <p className="text-[10px] text-[#5b5b55] truncate">{t.messages[t.messages.length - 1]?.text || "No messages"}</p>
+                        <p className="text-xs font-black text-[#0a0a0a] truncate">@{uname}</p>
+                        <p className="text-[10px] text-[#5b5b55] truncate">{item.lastMsg || "Buzz user"}</p>
                       </div>
                     </div>
                     <button
@@ -505,18 +558,41 @@ const ChatSidebar = ({
                   })()}
                 </div>
 
-                <div className="min-w-0 flex-1">
+                                <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between">
-                    <p className="text-xs font-extrabold text-[#0a0a0a] truncate">@{name}</p>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <p className="text-xs font-extrabold text-[#0a0a0a] truncate">@{name}</p>
+                      {vaultUnlocked && (
+                        <span className="text-[9px] font-black bg-[#FFF6B8] text-[#0a0a0a] border border-[#0a0a0a] px-1 py-0.2 rounded shadow-[0_1px_0_0_#0a0a0a]">
+                          🔒 Hidden
+                        </span>
+                      )}
+                    </div>
                     <div className="flex items-center gap-1.5">
-                      {isMuted && <VolumeX className="h-3 w-3 text-[#5b5b55]" />}
-                      {pinned.includes(t.id) && <Pin className="h-3 w-3 text-[#0a0a0a]" />}
+                      {vaultUnlocked ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleUnhideChat(t.id, name);
+                          }}
+                          className="bz-btn bz-btn-white text-[9px] px-2 py-0.5 font-bold hover:bg-amber-100 shrink-0"
+                          title="Unhide chat"
+                        >
+                          Unhide 🔓
+                        </button>
+                      ) : (
+                        <>
+                          {isMuted && <VolumeX className="h-3 w-3 text-[#5b5b55]" />}
+                          {pinned.includes(t.id) && <Pin className="h-3 w-3 text-[#0a0a0a]" />}
+                        </>
+                      )}
                     </div>
                   </div>
                   <p className="text-[11px] font-medium text-[#5b5b55] truncate mt-0.5">{lastMsg}</p>
                 </div>
 
-               {t.unreadCount > 0 && (
+               {!vaultUnlocked && t.unreadCount > 0 && (
                   <span className="grid h-5 w-5 place-items-center rounded-full border border-[#0a0a0a] bg-[#FCE314] text-[10px] font-black text-[#0a0a0a] shadow-[0_1px_0_0_#0a0a0a] animate-pulse">
                     {t.unreadCount}
                   </span>
