@@ -98,7 +98,7 @@ const MessageContent = ({ text }: MessageContentProps) => {
   return <p className="whitespace-pre-wrap break-words">{text}</p>;
 };
 
-// ─── Audio Bubble Player Component ───
+// ─── Audio Bubble Player Component (WhatsApp/Telegram Style) ───
 function VoiceBubblePlayer({
   audioSrc,
   effectId = "normal",
@@ -110,6 +110,7 @@ function VoiceBubblePlayer({
 }) {
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
+  const [playbackSpeed, setPlaybackSpeed] = useState<1 | 1.5 | 2>(1);
   const [duration, setDuration] = useState(durationHint ? Number(durationHint) : 0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -120,6 +121,7 @@ function VoiceBubblePlayer({
 
   const togglePlay = () => {
     if (!audioRef.current) return;
+    if ("vibrate" in navigator) navigator.vibrate(20);
     if (playing) {
       audioRef.current.pause();
       setPlaying(false);
@@ -127,6 +129,22 @@ function VoiceBubblePlayer({
       audioRef.current.play();
       setPlaying(true);
     }
+  };
+
+  const cycleSpeed = () => {
+    if (!audioRef.current) return;
+    const nextSpeed = playbackSpeed === 1 ? 1.5 : playbackSpeed === 1.5 ? 2 : 1;
+    audioRef.current.playbackRate = nextSpeed;
+    setPlaybackSpeed(nextSpeed);
+    if ("vibrate" in navigator) navigator.vibrate(15);
+  };
+
+  const handleSeek = (barIndex: number, totalBars: number) => {
+    if (!audioRef.current || !duration) return;
+    const target = (barIndex / totalBars) * duration;
+    audioRef.current.currentTime = target;
+    setCurrentTime(target);
+    if ("vibrate" in navigator) navigator.vibrate(15);
   };
 
   const handleTimeUpdate = () => {
@@ -144,8 +162,10 @@ function VoiceBubblePlayer({
     return `${m}:${sec.toString().padStart(2, "0")}`;
   };
 
+  const waveformHeights = [30, 65, 45, 85, 55, 100, 40, 75, 60, 95, 45, 70, 90, 50, 80, 35];
+
   return (
-    <div className="flex flex-col gap-1.5 max-w-[260px] rounded-xl border-2 border-[#0a0a0a] bg-white p-2.5 shadow-[2px_2px_0_0_#0a0a0a]">
+    <div className="flex flex-col gap-1.5 max-w-[280px] rounded-2xl border-2 border-[#0a0a0a] bg-white p-2.5 shadow-[2px_2px_0_0_#0a0a0a] select-none">
       <audio
         ref={audioRef}
         src={audioSrc}
@@ -162,35 +182,52 @@ function VoiceBubblePlayer({
 
       <div className="flex items-center justify-between border-b border-[#0a0a0a]/10 pb-1">
         <span className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-[#0a0a0a]">
-          {effectId === "normal" ? <Volume2 className="h-3 w-3" /> : <Ghost className="h-3 w-3" />}
+          {effectId === "normal" ? <Volume2 className="h-3.5 w-3.5 text-purple-600" /> : <Ghost className="h-3.5 w-3.5 text-amber-500" />}
           {effectLabel}
         </span>
-        <span className="text-[9px] font-bold text-[#0a0a0a]/60">
-          {formatSec(currentTime)} / {formatSec(duration || 6)}
-        </span>
+        <div className="flex items-center gap-1.5">
+          <span className="text-[10px] font-mono font-bold text-[#0a0a0a]/70">
+            {formatSec(currentTime)} / {formatSec(duration || 0)}
+          </span>
+          <button
+            type="button"
+            onClick={cycleSpeed}
+            className="rounded-md border border-[#0a0a0a] bg-[#FFF6B8] px-1.5 py-0.5 font-mono text-[9px] font-black text-[#0a0a0a] transition-all hover:bg-[#FCE314] active:scale-95"
+            title="Playback Speed"
+          >
+            {playbackSpeed}x
+          </button>
+        </div>
       </div>
 
-      <div className="flex items-center gap-2 pt-0.5">
+      <div className="flex items-center gap-2 pt-1">
         <button
           type="button"
           onClick={togglePlay}
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border-2 border-[#0a0a0a] bg-[#FCE314] text-[#0a0a0a] shadow-[1px_1px_0_0_#0a0a0a] transition-all hover:bg-[#FFF6B8]"
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border-2 border-[#0a0a0a] bg-[#FCE314] text-[#0a0a0a] shadow-[1px_1px_0_0_#0a0a0a] transition-all hover:bg-[#FFF6B8] active:scale-90"
         >
-          {playing ? <Pause className="h-3.5 w-3.5 fill-current" /> : <Play className="h-3.5 w-3.5 fill-current ml-0.5" />}
+          {playing ? <Pause className="h-4 w-4 fill-current" /> : <Play className="h-4 w-4 fill-current ml-0.5" />}
         </button>
 
-        <div className="flex flex-1 items-center gap-0.5 h-6 px-1">
-          {[40, 75, 55, 90, 60, 100, 45, 80, 65, 95, 50, 70, 85, 40].map((h, i) => {
-            const progress = duration > 0 ? (currentTime / duration) * 14 : 0;
+        {/* Interactive Clickable Scrubber Bars */}
+        <div className="flex flex-1 items-center justify-between gap-[3px] h-7 px-1 cursor-pointer">
+          {waveformHeights.map((h, i) => {
+            const progress = duration > 0 ? (currentTime / duration) * waveformHeights.length : 0;
             const isFilled = i <= progress;
             return (
-              <span
+              <div
                 key={i}
-                className={`w-1 rounded-full transition-all duration-150 ${
-                  isFilled ? "bg-[#0a0a0a]" : "bg-[#0a0a0a]/20"
-                }`}
-                style={{ height: `${h}%` }}
-              />
+                onClick={() => handleSeek(i, waveformHeights.length)}
+                className="group/bar relative flex h-full flex-1 items-center justify-center py-1"
+                title={`Seek to ${formatSec((i / waveformHeights.length) * duration)}`}
+              >
+                <span
+                  className={`w-full rounded-full transition-all duration-150 ${
+                    isFilled ? "bg-gradient-to-t from-purple-700 to-indigo-600" : "bg-[#0a0a0a]/20 group-hover/bar:bg-[#0a0a0a]/40"
+                  }`}
+                  style={{ height: `${h}%` }}
+                />
+              </div>
             );
           })}
         </div>
@@ -198,6 +235,7 @@ function VoiceBubblePlayer({
     </div>
   );
 }
+
 // NEW COMPONENT (File ke aakhir me jodhein):
 function ChatImageWithLightbox({ src, caption }: { src: string; caption?: string }) {
   const [isOpen, setIsOpen] = useState(false);
