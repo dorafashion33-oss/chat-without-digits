@@ -1,6 +1,6 @@
 import { compressImage } from "@/lib/imageCompress";
 import { useState, useRef, useEffect, useMemo } from "react";
-import { Phone, Video, Send, ArrowLeft, Smile, Trash2, Reply, X, Paperclip, Check, CheckCheck, MoreVertical, Eraser, VolumeX, Volume2, ShieldAlert, Heart } from "lucide-react";
+import { Phone, Video, Send, ArrowLeft, Smile, Trash2, Reply, X, Paperclip, Check, CheckCheck, MoreVertical, Eraser, VolumeX, Volume2, ShieldAlert, Heart, Zap } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { motion, AnimatePresence } from "framer-motion";
 import { type ChatThread, type DbMessage, type DbProfile } from "@/hooks/useRealtimeMessages";
@@ -62,7 +62,35 @@ const ChatWindow = ({
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const prevThreadIdRef = useRef<string>(thread.id);
 
+  // ⚡ 2GB RAM / Low-End Hardware Auto-Detection & Persistent Override
+  const [ultraSmooth, setUltraSmooth] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    const saved = localStorage.getItem("buzz:ultra-smooth");
+    if (saved !== null) return saved === "true";
+    const ram = (navigator as any).deviceMemory;
+    const cores = navigator.hardwareConcurrency;
+    return Boolean((ram && ram <= 2) || (cores && cores <= 4));
+  });
+
+  // ⚡ DOM Windowing Shield: 2GB RAM phones par sirf latest 35 messages render honge
+  const [visibleCount, setVisibleCount] = useState<number>(35);
+
+  const visibleMessages = useMemo(() => {
+    if (!ultraSmooth || thread.messages.length <= visibleCount) {
+      return thread.messages;
+    }
+    return thread.messages.slice(-visibleCount);
+  }, [thread.messages, visibleCount, ultraSmooth]);
+
+  const toggleUltraSmooth = () => {
+    const next = !ultraSmooth;
+    setUltraSmooth(next);
+    localStorage.setItem("buzz:ultra-smooth", String(next));
+    toast.success(next ? "⚡ Ultra-Smooth Mode ON (2GB RAM Engine)" : "Ultra-Smooth Mode OFF");
+  };
+
   const isLocked = useMemo(() => {
+
     try {
       const list = JSON.parse(localStorage.getItem("buzz:locked-chats") || "[]");
       return Array.isArray(list) && list.includes(thread.id);
@@ -335,10 +363,19 @@ onSendMessage(thread.id, textToSend);
                 {isLocked ? "Unlock / Unhide Chat 🔓" : "Lock / Hide Chat 🔒"}
               </DropdownMenuItem>
 
+              <DropdownMenuItem
+                onClick={toggleUltraSmooth}
+                className="cursor-pointer gap-2 rounded-lg text-xs font-bold text-[#0a0a0a] hover:bg-[#FFF6B8]"
+              >
+                <Zap className={`h-3.5 w-3.5 ${ultraSmooth ? "text-amber-500 fill-amber-500" : "text-[#5b5b55]"}`} />
+                {ultraSmooth ? "⚡ Ultra-Smooth Mode (Active)" : "⚡ Enable Ultra-Smooth (2GB RAM)"}
+              </DropdownMenuItem>
+
               <DropdownMenuSeparator className="bg-[#0a0a0a]/10 my-1" />
 
               <DropdownMenuItem
                 onClick={() => {
+
                   if (confirm(`Clear all messages with @${displayName}?`)) {
                     onClearChat?.(thread.id);
                     toast.success("Chat cleared");
@@ -384,6 +421,7 @@ onSendMessage(thread.id, textToSend);
       <div
         data-chat-theme={theme}
         data-photo-wallpaper={isPhotoTheme(theme) ? "true" : undefined}
+        data-ultra-smooth={ultraSmooth ? "true" : undefined}
         className="chat-theme-surface relative min-h-0 flex-1 overflow-hidden"
         style={getChatWallpaperStyle(theme)}
       >
@@ -398,13 +436,28 @@ onSendMessage(thread.id, textToSend);
           </span>
         </div>
 
-        {thread.messages.map((msg) => {
+        {/* ⚡ DOM Windowing Button: Load Older Messages */}
+        {ultraSmooth && thread.messages.length > visibleCount && (
+          <div className="flex justify-center my-2">
+            <button
+              type="button"
+              onClick={() => setVisibleCount((prev) => prev + 35)}
+              className="flex items-center gap-1.5 rounded-full border-2 border-[#0a0a0a] bg-[#FFF6B8] px-3 py-1 font-mono text-[10px] font-black text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a] hover:bg-[#FCE314] active:scale-95 transition-all"
+            >
+              <Zap className="h-3 w-3 text-amber-600 fill-amber-600" />
+              Load older messages ({thread.messages.length - visibleCount} more)
+            </button>
+          </div>
+        )}
+
+        {/* ⚡ visibleMessages se DOM overload khatam */}
+        {visibleMessages.map((msg) => {
           const isOwn = msg.sender_id === currentUserId;
           return (
-                        <div key={msg.id} className={`relative flex flex-col ${isOwn ? "items-end" : "items-start"} group/msg overflow-visible`}>
-              {/* Swipe-to-reply container with Framer Motion */}
+            <div key={msg.id} className={`relative flex flex-col ${isOwn ? "items-end" : "items-start"} group/msg overflow-visible`}>
+              {/* Swipe-to-reply container: Low RAM phones par drag listeners bypass */}
               <motion.div
-                drag="x"
+                drag={ultraSmooth ? false : "x"}
                 dragConstraints={{ left: 0, right: 0 }}
                 dragElastic={{ left: 0.05, right: 0.45 }}
                 onDragEnd={(_, info) => {
@@ -421,10 +474,13 @@ onSendMessage(thread.id, textToSend);
                   isOwn
                     ? "bg-[#FFF6B8] text-[#0a0a0a]"
                     : isPhotoTheme(theme)
-                    ? "bg-white/95 backdrop-blur-md text-[#0a0a0a]"
+                    ? ultraSmooth
+                      ? "bg-white text-[#0a0a0a]"
+                      : "bg-white/95 backdrop-blur-md text-[#0a0a0a]"
                     : "bg-white text-[#0a0a0a]"
                 }`}
               >
+
                 <MessageContent text={msg.text} isOwn={isOwn} />
 
                 <div className="mt-1 flex items-center justify-end gap-1.5 text-[9px] font-mono font-bold text-[#5b5b55]">
