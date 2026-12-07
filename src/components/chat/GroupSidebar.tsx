@@ -1,5 +1,5 @@
-import { useState, useCallback } from "react";
-import { Search, Plus, Users, ArrowLeft, Check } from "lucide-react";
+import { useState, useCallback, useEffect } from "react";
+import { Search, Plus, Users, ArrowLeft, Check, Lock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import type { DbProfile } from "@/hooks/useRealtimeMessages";
@@ -15,12 +15,22 @@ interface GroupSidebarProps {
 
 const GroupSidebar = ({ groups, activeGroupId, onSelectGroup, onCreateGroup, onBack }: GroupSidebarProps) => {
   const [showCreate, setShowCreate] = useState(false);
-  const [createStep, setCreateStep] = useState<1 | 2>(1); // 1 = Select Members, 2 = Name & Description
+  const [createStep, setCreateStep] = useState<1 | 2>(1);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [allUsers, setAllUsers] = useState<DbProfile[]>([]);
   const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [lockedGroupIds, setLockedGroupIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem("buzz_locked_groups");
+      if (stored) setLockedGroupIds(JSON.parse(stored));
+    } catch {
+      setLockedGroupIds([]);
+    }
+  }, []);
 
   const loadUsers = useCallback(async () => {
     const { data: { user } } = await supabase.auth.getUser();
@@ -74,9 +84,9 @@ const GroupSidebar = ({ groups, activeGroupId, onSelectGroup, onCreateGroup, onB
       : allUsers;
 
     return (
-      <div className="flex h-full flex-col border-r-2 border-[#0a0a0a] bg-[#fffbec] pb-16 lg:pb-0 animate-fade-in">
+      <div className="flex h-full w-full flex-col border-r-2 border-[#0a0a0a] bg-[#fffbec] pb-16 lg:pb-0 animate-fade-in">
         {/* WhatsApp-Style Header */}
-        <div className="flex items-center justify-between border-b-2 border-[#0a0a0a] bg-[#FFF6B8] px-4 py-3.5 shadow-sm">
+        <div className="flex shrink-0 items-center justify-between border-b-2 border-[#0a0a0a] bg-[#FFF6B8] px-4 py-3 shadow-sm">
           <div className="flex items-center gap-2">
             <button
               onClick={() => {
@@ -110,9 +120,9 @@ const GroupSidebar = ({ groups, activeGroupId, onSelectGroup, onCreateGroup, onB
 
         {createStep === 1 ? (
           /* STEP 1: WhatsApp Contact Picker */
-          <div className="flex flex-1 flex-col overflow-hidden">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {/* Search Bar */}
-            <div className="border-b-2 border-[#0a0a0a]/15 bg-white p-3">
+            <div className="shrink-0 border-b-2 border-[#0a0a0a]/15 bg-white p-3">
               <div className="flex items-center gap-2 rounded-xl border-2 border-[#0a0a0a] bg-[#fffbec] px-3 py-2 shadow-[0_2px_0_0_#0a0a0a]">
                 <Search className="h-4 w-4 text-[#0a0a0a]/60" />
                 <input
@@ -127,7 +137,7 @@ const GroupSidebar = ({ groups, activeGroupId, onSelectGroup, onCreateGroup, onB
 
             {/* Selected Member Chips */}
             {selectedMembers.length > 0 && (
-              <div className="flex gap-1.5 overflow-x-auto border-b-2 border-[#0a0a0a]/15 bg-[#FFF8C5] p-2.5 no-scrollbar">
+              <div className="flex shrink-0 gap-1.5 overflow-x-auto border-b-2 border-[#0a0a0a]/15 bg-[#FFF8C5] p-2.5 no-scrollbar">
                 {selectedMembers.map((uid) => {
                   const u = allUsers.find((p) => p.user_id === uid);
                   return (
@@ -190,7 +200,7 @@ const GroupSidebar = ({ groups, activeGroupId, onSelectGroup, onCreateGroup, onB
             </div>
 
             {/* Bottom Next Button */}
-            <div className="border-t-2 border-[#0a0a0a] bg-white p-3">
+            <div className="shrink-0 border-t-2 border-[#0a0a0a] bg-white p-3">
               <button
                 onClick={handleNextStep}
                 disabled={selectedMembers.length === 0}
@@ -202,13 +212,13 @@ const GroupSidebar = ({ groups, activeGroupId, onSelectGroup, onCreateGroup, onB
           </div>
         ) : (
           /* STEP 2: WhatsApp Group Subject & Details */
-          <div className="flex flex-1 flex-col justify-between bg-white p-4">
+          <div className="flex min-h-0 flex-1 flex-col justify-between overflow-y-auto bg-white p-4">
             <div className="space-y-4">
               <div className="flex items-center gap-3">
-                <div className="grid h-14 w-14 place-items-center rounded-2xl border-2 border-[#0a0a0a] bg-[#E2ECFF] shadow-[0_2px_0_0_#0a0a0a]">
+                <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border-2 border-[#0a0a0a] bg-[#E2ECFF] shadow-[0_2px_0_0_#0a0a0a]">
                   <Users className="h-7 w-7 text-[#0a0a0a]" />
                 </div>
-                <div className="flex-1 space-y-1">
+                <div className="flex-1">
                   <input
                     value={name}
                     onChange={(e) => setName(e.target.value)}
@@ -229,7 +239,7 @@ const GroupSidebar = ({ groups, activeGroupId, onSelectGroup, onCreateGroup, onB
 
               <div className="bz-card p-3">
                 <p className="text-xs font-black text-[#0a0a0a]">Disappearing messages</p>
-                <p className="mt-0.5 text-[11px] text-[#5b5b55]">Off</p>
+                <p className="mt-0.5 text-[11px] text-[#5b5b55]">Off (Can be changed anytime in settings)</p>
               </div>
 
               <div className="bz-card p-3">
@@ -240,7 +250,7 @@ const GroupSidebar = ({ groups, activeGroupId, onSelectGroup, onCreateGroup, onB
               </div>
             </div>
 
-            <div className="border-t-2 border-[#0a0a0a] pt-3">
+            <div className="mt-4 shrink-0 border-t-2 border-[#0a0a0a] pt-3">
               <button
                 onClick={handleCreate}
                 disabled={!name.trim()}
@@ -256,9 +266,9 @@ const GroupSidebar = ({ groups, activeGroupId, onSelectGroup, onCreateGroup, onB
   }
 
   return (
-    <div className="flex h-full flex-col border-r-2 border-[#0a0a0a] bg-[#fffbec] pb-16 lg:pb-0 animate-fade-in">
+    <div className="flex h-full w-full flex-col border-r-2 border-[#0a0a0a] bg-[#fffbec] pb-16 lg:pb-0 animate-fade-in">
       {/* Header */}
-      <div className="flex items-center justify-between border-b-2 border-[#0a0a0a] bg-[#FFF6B8] px-4 py-3.5 text-[#0a0a0a] shadow-sm">
+      <div className="flex shrink-0 items-center justify-between border-b-2 border-[#0a0a0a] bg-[#FFF6B8] px-4 py-3 text-[#0a0a0a] shadow-sm">
         <div className="flex items-center gap-2">
           <button
             onClick={onBack}
@@ -298,6 +308,7 @@ const GroupSidebar = ({ groups, activeGroupId, onSelectGroup, onCreateGroup, onB
         ) : (
           groups.map((group) => {
             const isActive = group.id === activeGroupId;
+            const isLocked = lockedGroupIds.includes(group.id);
             const initials = group.name.slice(0, 2).toUpperCase();
 
             return (
@@ -310,15 +321,26 @@ const GroupSidebar = ({ groups, activeGroupId, onSelectGroup, onCreateGroup, onB
                     : "hover:bg-white hover:shadow-[0_3px_0_0_#0a0a0a]"
                 }`}
               >
-                <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border-2 border-[#0a0a0a] bg-[#E2ECFF] text-xs font-black text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a]">
-                  {initials}
-                </div>
+                {group.avatar_url ? (
+                  <img
+                    src={group.avatar_url}
+                    alt=""
+                    className="h-11 w-11 shrink-0 rounded-xl border-2 border-[#0a0a0a] object-cover shadow-[0_2px_0_0_#0a0a0a]"
+                  />
+                ) : (
+                  <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border-2 border-[#0a0a0a] bg-[#E2ECFF] text-xs font-black text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a]">
+                    {initials}
+                  </div>
+                )}
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between">
                     <p className="truncate text-xs font-black text-[#0a0a0a]">{group.name}</p>
-                    <span className="font-mono text-[9px] text-[#5b5b55]">
-                      {new Date(group.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                    </span>
+                    <div className="flex items-center gap-1">
+                      {isLocked && <Lock className="h-3 w-3 text-amber-600" />}
+                      <span className="font-mono text-[9px] text-[#5b5b55]">
+                        {new Date(group.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                      </span>
+                    </div>
                   </div>
                   <p className="truncate text-[11px] text-[#5b5b55]">
                     {group.description || "Tap to chat..."}
