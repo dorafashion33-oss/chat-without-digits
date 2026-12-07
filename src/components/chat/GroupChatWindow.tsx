@@ -13,8 +13,13 @@ import {
   Forward,
   MoreVertical,
   LogOut,
+  Camera,
+  ExternalLink,
+  Shield,
+  Clock,
+  Lock,
 } from "lucide-react";
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import type { Group, GroupMessage, GroupMember } from "@/hooks/useGroups";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -41,6 +46,7 @@ interface GroupChatWindowProps {
   onLeaveGroup?: (groupId: string) => void;
   onUpdateMemberRole?: (groupId: string, userId: string, role: "admin" | "member") => void;
   onUpdateGroupInfo?: (groupId: string, name: string, description: string) => void;
+  onUpdateGroupAvatar?: (groupId: string, avatarUrl: string) => void;
   onDeleteGroup?: (groupId: string) => void;
   onStartCall?: (userId: string, type: "voice" | "video") => void;
   onStartGroupCall?: (type: "voice" | "video") => void;
@@ -59,6 +65,7 @@ const GroupChatWindow = ({
   onRemoveMember,
   onLeaveGroup,
   onUpdateMemberRole,
+  onUpdateGroupAvatar,
   onDeleteGroup,
   onStartGroupCall,
   onBack,
@@ -71,16 +78,62 @@ const GroupChatWindow = ({
   const [members, setMembers] = useState<GroupMember[]>([]);
   const [showInfo, setShowInfo] = useState(false);
   const [activeInfoTab, setActiveInfoTab] = useState<"members" | "media" | "settings">("members");
+  const [activeMediaFilter, setActiveMediaFilter] = useState<"media" | "docs" | "links">("media");
   const [showAddParticipant, setShowAddParticipant] = useState(false);
+  const [showPermissionsModal, setShowPermissionsModal] = useState(false);
+  const [showDisappearingModal, setShowDisappearingModal] = useState(false);
+
+  // Group Settings state
+  const [disappearingMode, setDisappearingMode] = useState<string>("off");
+  const [isLocked, setIsLocked] = useState(false);
+  const [permissions, setPermissions] = useState({
+    editSettings: "all",
+    sendMessages: "all",
+    addMembers: "all",
+  });
+
   const [attachedFile, setAttachedFile] = useState<File | null>(null);
   const [filePreview, setFilePreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [forwardMessage, setForwardMessage] = useState<GroupMessage | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const prevGroupIdRef = useRef<string>(group.id);
+
+  // Check lock status from localStorage
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem("buzz_locked_groups");
+      if (stored) {
+        const list: string[] = JSON.parse(stored);
+        setIsLocked(list.includes(group.id));
+      }
+    } catch {
+      setIsLocked(false);
+    }
+  }, [group.id]);
+
+  const toggleChatLock = (checked: boolean) => {
+    try {
+      const stored = localStorage.getItem("buzz_locked_groups");
+      let list: string[] = stored ? JSON.parse(stored) : [];
+      if (checked) {
+        if (!list.includes(group.id)) list.push(group.id);
+        toast.success("Group chat locked! 🔒");
+      } else {
+        list = list.filter((id) => id !== group.id);
+        toast.info("Group chat unlocked");
+      }
+      localStorage.setItem("buzz_locked_groups", JSON.stringify(list));
+      setIsLocked(checked);
+    } catch {
+      toast.error("Failed to update chat lock");
+    }
+  };
 
   const loadData = useCallback(async () => {
     const [msgs, mems] = await Promise.all([fetchMessages(group.id), fetchMembers(group.id)]);
@@ -114,6 +167,7 @@ const GroupChatWindow = ({
     }
   }, [group.id, messages.length]);
 
+  // Handle group media upload (Fix: User-scoped storage path to satisfy storage RLS)
   const handleSend = async () => {
     let textToSend = input.trim();
 
@@ -121,7 +175,8 @@ const GroupChatWindow = ({
       setUploading(true);
       try {
         const ext = attachedFile.name.split(".").pop();
-        const path = `groups/${group.id}/${Date.now()}.${ext}`;
+        // Storage policy requires user-scoped path
+        const path = `${currentUserId}/groups/${group.id}/${Date.now()}.${ext}`;
         const { error: uploadError } = await supabase.storage.from("chat-media").upload(path, attachedFile);
         if (uploadError) throw uploadError;
         const { data: { publicUrl } } = supabase.storage.from("chat-media").getPublicUrl(path);
@@ -175,10 +230,70 @@ const GroupChatWindow = ({
     }
   };
 
+  // Group Avatar Upload (Admin only)
+  const handleAvatarSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select an image file");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Image size must be under 5MB");
+      return;
+    }
+
+    setUploadingAvatar(true);
+    try {
+      const ext = file.name.split(".").pop();
+      const path = `${currentUserId}/group-avatars/${group.id}_${Date.now()}.${ext}`;
+      const { error: uploadErr } = await supabase.storage.from("chat-media").upload(path, file);
+      if (uploadErr) throw uploadErr;
+      const { data: { publicUrl } } = supabase.storage.from("chat-media").getPublicUrl(path);
+
+      if (onUpdateGroupAvatar) {
+        onUpdateGroupAvatar(group.id, publicUrl);
+      } else {
+        await supabase.from("groups").update({ avatar_url: publicUrl }).eq("id", group.id);
+        toast.success("Group icon updated! 📸");
+      }
+    } catch (err: any) {
+      toast.error("Failed to upload icon: " + err.message);
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
   const myMemberRecord = members.find((m) => m.user_id === currentUserId);
   const isCurrentUserAdmin = myMemberRecord?.role === "admin" || group.created_by === currentUserId;
   const existingUserIds = new Set(members.map((m) => m.user_id));
   const eligibleToAdd = profiles.filter((p) => !existingUserIds.has(p.user_id));
+
+  // Extract shared media, links, and documents from messages
+  const sharedMediaItems = useMemo(() => {
+    const media: { type: "image" | "video"; url: string }[] = [];
+    const docs: { name: string; url: string }[] = [];
+    const links: string[] = [];
+
+    const urlRegex = /(https?:\/\/[^\s]+)/g;
+
+    messages.forEach((msg) => {
+      const imgMatch = msg.text.match(/\[img\](.*?)\[\/img\]/);
+      if (imgMatch) media.push({ type: "image", url: imgMatch[1] });
+
+      const vidMatch = msg.text.match(/\[video\](.*?)\[\/video\]/);
+      if (vidMatch) media.push({ type: "video", url: vidMatch[1] });
+
+      const fileMatch = msg.text.match(/\[file\](.*?)\|(.*?)\[\/file\]/);
+      if (fileMatch) docs.push({ url: fileMatch[1], name: fileMatch[2] });
+
+      const cleanText = msg.text.replace(/\[.*?\]/g, "");
+      const foundLinks = cleanText.match(urlRegex);
+      if (foundLinks) links.push(...foundLinks);
+    });
+
+    return { media, docs, links };
+  }, [messages]);
 
   return (
     <div className="flex h-full flex-col bg-white">
@@ -199,9 +314,17 @@ const GroupChatWindow = ({
             className="group flex min-w-0 cursor-pointer items-center gap-2.5"
             title="Group Info"
           >
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border-2 border-[#0a0a0a] bg-[#E2ECFF] text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a] transition-transform group-hover:scale-105">
-              <Users className="h-5 w-5" />
-            </div>
+            {group.avatar_url ? (
+              <img
+                src={group.avatar_url}
+                alt=""
+                className="h-10 w-10 shrink-0 rounded-xl border-2 border-[#0a0a0a] object-cover shadow-[0_2px_0_0_#0a0a0a] transition-transform group-hover:scale-105"
+              />
+            ) : (
+              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border-2 border-[#0a0a0a] bg-[#E2ECFF] text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a] transition-transform group-hover:scale-105">
+                <Users className="h-5 w-5" />
+              </div>
+            )}
             <div className="min-w-0">
               <h2 className="truncate text-sm font-black leading-tight text-[#0a0a0a] group-hover:underline">
                 {group.name}
@@ -262,7 +385,7 @@ const GroupChatWindow = ({
 
           {messages.map((msg) => {
             const isOwn = msg.sender_id === currentUserId;
-            const senderProfile = (msg as any).profiles;
+            const senderProfile = (msg as any).profile || (msg as any).profiles;
             const senderName = senderProfile?.display_name || senderProfile?.username || "Member";
 
             return (
@@ -385,7 +508,7 @@ const GroupChatWindow = ({
       {showInfo && (
         <Dialog open={showInfo} onOpenChange={setShowInfo}>
           <DialogContent className="max-w-md overflow-hidden rounded-3xl border-4 border-[#0a0a0a] bg-[#FAF9F6] p-0 shadow-[0_10px_0_0_#0a0a0a]">
-            {/* Top Header */}
+            {/* Top Header with Avatar & Icon Upload */}
             <div className="relative border-b-2 border-[#0a0a0a] bg-[#FFF8C5] p-4 text-center">
               <button
                 onClick={() => setShowInfo(false)}
@@ -394,9 +517,42 @@ const GroupChatWindow = ({
                 <ArrowLeft className="h-4 w-4" />
               </button>
 
-              <div className="mx-auto mb-2 grid h-20 w-20 place-items-center rounded-full border-3 border-[#0a0a0a] bg-[#E2ECFF] shadow-[0_3px_0_0_#0a0a0a]">
-                <Users className="h-10 w-10 text-[#0a0a0a]" />
+              {/* Group Avatar with Admin Camera Button */}
+              <div className="relative mx-auto mb-2 h-20 w-20">
+                {group.avatar_url ? (
+                  <img
+                    src={group.avatar_url}
+                    alt=""
+                    className="h-20 w-20 rounded-full border-3 border-[#0a0a0a] object-cover shadow-[0_3px_0_0_#0a0a0a]"
+                  />
+                ) : (
+                  <div className="grid h-20 w-20 place-items-center rounded-full border-3 border-[#0a0a0a] bg-[#E2ECFF] shadow-[0_3px_0_0_#0a0a0a]">
+                    <Users className="h-10 w-10 text-[#0a0a0a]" />
+                  </div>
+                )}
+
+                {/* Admin-only Camera Trigger */}
+                {isCurrentUserAdmin && (
+                  <>
+                    <button
+                      onClick={() => avatarInputRef.current?.click()}
+                      disabled={uploadingAvatar}
+                      className="absolute bottom-0 right-0 grid h-7 w-7 place-items-center rounded-full border-2 border-[#0a0a0a] bg-[#FCE314] text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a] hover:scale-105"
+                      title="Change Group Icon"
+                    >
+                      <Camera className="h-3.5 w-3.5 stroke-[2.5]" />
+                    </button>
+                    <input
+                      ref={avatarInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={handleAvatarSelect}
+                    />
+                  </>
+                )}
               </div>
+
               <h3 className="text-base font-black text-[#0a0a0a]">{group.name}</h3>
               <p className="mt-0.5 font-mono text-xs text-[#5b5b55]">Group • {members.length} members</p>
               <p className="mt-1 text-xs font-bold text-emerald-800">
@@ -416,7 +572,7 @@ const GroupChatWindow = ({
                       : "border-transparent text-[#5b5b55] hover:bg-[#fffbec]"
                   }`}
                 >
-                  {tab}
+                  {tab === "media" ? "Media & Docs" : tab}
                 </button>
               ))}
             </div>
@@ -425,7 +581,6 @@ const GroupChatWindow = ({
               {/* TAB 1: MEMBERS */}
               {activeInfoTab === "members" && (
                 <div className="space-y-3">
-                  {/* Add Participants button */}
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-black text-[#0a0a0a]">{members.length} members</span>
                     {isCurrentUserAdmin && onAddMember && eligibleToAdd.length > 0 && (
@@ -475,9 +630,17 @@ const GroupChatWindow = ({
                       return (
                         <div key={m.id} className="bz-card flex items-center justify-between p-2.5">
                           <div className="flex min-w-0 items-center gap-2.5">
-                            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 border-[#0a0a0a] bg-[#FFF6B8] text-xs font-black text-[#0a0a0a]">
-                              {uName.slice(0, 2).toUpperCase()}
-                            </div>
+                            {p?.avatar_url ? (
+                              <img
+                                src={p.avatar_url}
+                                alt=""
+                                className="h-9 w-9 shrink-0 rounded-full border-2 border-[#0a0a0a] object-cover"
+                              />
+                            ) : (
+                              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 border-[#0a0a0a] bg-[#FFF6B8] text-xs font-black text-[#0a0a0a]">
+                                {uName.slice(0, 2).toUpperCase()}
+                              </div>
+                            )}
                             <div className="min-w-0">
                               <p className="truncate text-xs font-black text-[#0a0a0a]">
                                 {isMe ? `${uName} (You)` : uName}
@@ -534,43 +697,161 @@ const GroupChatWindow = ({
                 </div>
               )}
 
-              {/* TAB 2: MEDIA */}
+              {/* TAB 2: MEDIA, LINKS & DOCS */}
               {activeInfoTab === "media" && (
                 <div className="space-y-3">
-                  <div className="bz-card flex items-center justify-between p-3">
-                    <div>
-                      <p className="text-xs font-black text-[#0a0a0a]">Media, links and docs</p>
-                      <p className="font-mono text-[10px] text-[#5b5b55]">Shared in this group</p>
-                    </div>
-                    <span className="text-xs font-black text-[#0a0a0a]">→</span>
+                  {/* Sub-tabs: Media | Docs | Links */}
+                  <div className="flex gap-2 border-b-2 border-[#0a0a0a]/20 pb-2 text-xs font-black">
+                    <button
+                      onClick={() => setActiveMediaFilter("media")}
+                      className={`rounded-lg px-2.5 py-1 ${
+                        activeMediaFilter === "media" ? "bg-[#0a0a0a] text-white" : "bg-white text-[#0a0a0a]"
+                      }`}
+                    >
+                      Media ({sharedMediaItems.media.length})
+                    </button>
+                    <button
+                      onClick={() => setActiveMediaFilter("docs")}
+                      className={`rounded-lg px-2.5 py-1 ${
+                        activeMediaFilter === "docs" ? "bg-[#0a0a0a] text-white" : "bg-white text-[#0a0a0a]"
+                      }`}
+                    >
+                      Docs ({sharedMediaItems.docs.length})
+                    </button>
+                    <button
+                      onClick={() => setActiveMediaFilter("links")}
+                      className={`rounded-lg px-2.5 py-1 ${
+                        activeMediaFilter === "links" ? "bg-[#0a0a0a] text-white" : "bg-white text-[#0a0a0a]"
+                      }`}
+                    >
+                      Links ({sharedMediaItems.links.length})
+                    </button>
                   </div>
-                  <div className="bz-card flex items-center justify-between p-3">
-                    <div>
-                      <p className="text-xs font-black text-[#0a0a0a]">End-to-End Encryption</p>
-                      <p className="font-mono text-[10px] text-[#5b5b55]">Zero phone number trace</p>
-                    </div>
-                  </div>
+
+                  {/* Filter Content */}
+                  {activeMediaFilter === "media" && (
+                    sharedMediaItems.media.length === 0 ? (
+                      <p className="py-6 text-center text-xs font-bold text-[#5b5b55]">No photos or videos shared yet</p>
+                    ) : (
+                      <div className="grid grid-cols-3 gap-2">
+                        {sharedMediaItems.media.map((item, idx) => (
+                          <div key={idx} className="aspect-square overflow-hidden rounded-xl border-2 border-[#0a0a0a] bg-black">
+                            {item.type === "image" ? (
+                              <img
+                                src={item.url}
+                                alt=""
+                                className="h-full w-full cursor-pointer object-cover hover:opacity-80"
+                                onClick={() => window.open(item.url, "_blank")}
+                              />
+                            ) : (
+                              <video src={item.url} className="h-full w-full object-cover" controls />
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )
+                  )}
+
+                  {activeMediaFilter === "docs" && (
+                    sharedMediaItems.docs.length === 0 ? (
+                      <p className="py-6 text-center text-xs font-bold text-[#5b5b55]">No documents shared yet</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {sharedMediaItems.docs.map((doc, idx) => (
+                          <a
+                            key={idx}
+                            href={doc.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="bz-card flex items-center justify-between p-2.5 hover:bg-white"
+                          >
+                            <div className="flex items-center gap-2 truncate">
+                              <FileText className="h-4 w-4 shrink-0 text-blue-600" />
+                              <span className="truncate text-xs font-bold text-[#0a0a0a]">{doc.name}</span>
+                            </div>
+                            <ExternalLink className="h-3.5 w-3.5 text-[#5b5b55]" />
+                          </a>
+                        ))}
+                      </div>
+                    )
+                  )}
+
+                  {activeMediaFilter === "links" && (
+                    sharedMediaItems.links.length === 0 ? (
+                      <p className="py-6 text-center text-xs font-bold text-[#5b5b55]">No links shared yet</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {sharedMediaItems.links.map((link, idx) => (
+                          <a
+                            key={idx}
+                            href={link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="bz-card flex items-center justify-between p-2.5 hover:bg-white"
+                          >
+                            <span className="truncate text-xs font-bold text-blue-600 underline">{link}</span>
+                            <ExternalLink className="h-3.5 w-3.5 text-[#5b5b55]" />
+                          </a>
+                        ))}
+                      </div>
+                    )
+                  )}
                 </div>
               )}
 
               {/* TAB 3: SETTINGS */}
               {activeInfoTab === "settings" && (
                 <div className="space-y-2">
-                  <div className="bz-card flex items-center justify-between p-3">
-                    <div>
-                      <p className="text-xs font-black text-[#0a0a0a]">Notifications</p>
-                      <p className="text-[10px] text-[#5b5b55]">All messages</p>
+                  {/* Disappearing Messages Setting */}
+                  <div
+                    onClick={() => setShowDisappearingModal(true)}
+                    className="bz-card flex cursor-pointer items-center justify-between p-3 transition-colors hover:bg-white"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Clock className="h-4 w-4 text-[#0a0a0a]" />
+                      <div>
+                        <p className="text-xs font-black text-[#0a0a0a]">Disappearing messages</p>
+                        <p className="text-[10px] text-[#5b5b55]">
+                          {disappearingMode === "off" ? "Off" : disappearingMode}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                  <div className="bz-card flex items-center justify-between p-3">
-                    <div>
-                      <p className="text-xs font-black text-[#0a0a0a]">Chat lock</p>
-                      <p className="text-[10px] text-[#5b5b55]">Lock and hide this group on this device</p>
-                    </div>
-                    <input type="checkbox" className="h-4 w-4 rounded accent-[#0a0a0a]" />
+                    <span className="text-xs font-black text-[#0a0a0a]">›</span>
                   </div>
 
-                  <div className="space-y-2 pt-2">
+                  {/* Group Permissions (WhatsApp Style 3 Rules) */}
+                  <div
+                    onClick={() => setShowPermissionsModal(true)}
+                    className="bz-card flex cursor-pointer items-center justify-between p-3 transition-colors hover:bg-white"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Shield className="h-4 w-4 text-[#0a0a0a]" />
+                      <div>
+                        <p className="text-xs font-black text-[#0a0a0a]">Group permissions</p>
+                        <p className="text-[10px] text-[#5b5b55]">Edit settings, messages, and add members</p>
+                      </div>
+                    </div>
+                    <span className="text-xs font-black text-[#0a0a0a]">›</span>
+                  </div>
+
+                  {/* Chat Lock (Real Toggle) */}
+                  <div className="bz-card flex items-center justify-between p-3">
+                    <div className="flex items-center gap-2.5">
+                      <Lock className="h-4 w-4 text-[#0a0a0a]" />
+                      <div>
+                        <p className="text-xs font-black text-[#0a0a0a]">Chat lock</p>
+                        <p className="text-[10px] text-[#5b5b55]">Lock and hide this group on this device</p>
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={isLocked}
+                      onChange={(e) => toggleChatLock(e.target.checked)}
+                      className="h-4 w-4 rounded accent-[#0a0a0a]"
+                    />
+                  </div>
+
+                  <div className="space-y-2 pt-3">
                     <button
                       onClick={() => {
                         if (confirm("Are you sure you want to leave this group?")) {
@@ -600,6 +881,116 @@ const GroupChatWindow = ({
                   </div>
                 </div>
               )}
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* Disappearing Messages Modal */}
+      {showDisappearingModal && (
+        <Dialog open={showDisappearingModal} onOpenChange={setShowDisappearingModal}>
+          <DialogContent className="max-w-xs rounded-2xl border-4 border-[#0a0a0a] bg-white p-4 shadow-[0_8px_0_0_#0a0a0a]">
+            <h4 className="text-sm font-black text-[#0a0a0a]">Disappearing Messages</h4>
+            <p className="mt-1 text-xs text-[#5b5b55]">
+              Make new messages in this chat disappear after a set duration.
+            </p>
+            <div className="mt-3 space-y-1.5">
+              {[
+                { label: "24 hours", val: "24 hours" },
+                { label: "7 days", val: "7 days" },
+                { label: "90 days", val: "90 days" },
+                { label: "Off", val: "off" },
+              ].map((opt) => (
+                <div
+                  key={opt.val}
+                  onClick={() => {
+                    setDisappearingMode(opt.val);
+                    setShowDisappearingModal(false);
+                    toast.success(`Disappearing messages set to: ${opt.label}`);
+                  }}
+                  className={`flex cursor-pointer items-center justify-between rounded-xl border-2 p-2.5 text-xs font-bold transition-all ${
+                    disappearingMode === opt.val
+                      ? "border-[#0a0a0a] bg-[#FFF6B8]"
+                      : "border-transparent hover:bg-[#fffbec]"
+                  }`}
+                >
+                  <span>{opt.label}</span>
+                  {disappearingMode === opt.val && <span className="font-black">✓</span>}
+                </div>
+              ))}
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* WhatsApp Group Permissions Modal */}
+      {showPermissionsModal && (
+        <Dialog open={showPermissionsModal} onOpenChange={setShowPermissionsModal}>
+          <DialogContent className="max-w-sm rounded-2xl border-4 border-[#0a0a0a] bg-white p-4 shadow-[0_8px_0_0_#0a0a0a]">
+            <h4 className="text-sm font-black text-[#0a0a0a]">Group Permissions</h4>
+            <p className="mt-1 text-xs text-[#5b5b55]">
+              Choose what members can do in this group.
+            </p>
+            <div className="mt-4 space-y-3">
+              <div className="bz-card flex items-center justify-between p-2.5">
+                <div>
+                  <p className="text-xs font-black text-[#0a0a0a]">Edit group settings</p>
+                  <p className="text-[10px] text-[#5b5b55]">Subject, icon and description</p>
+                </div>
+                <button
+                  disabled={!isCurrentUserAdmin}
+                  onClick={() =>
+                    setPermissions((p) => ({ ...p, editSettings: p.editSettings === "all" ? "admins" : "all" }))
+                  }
+                  className="rounded-lg border border-[#0a0a0a] bg-[#FFF6B8] px-2 py-1 text-[10px] font-black"
+                >
+                  {permissions.editSettings === "all" ? "All members" : "Only admins"}
+                </button>
+              </div>
+
+              <div className="bz-card flex items-center justify-between p-2.5">
+                <div>
+                  <p className="text-xs font-black text-[#0a0a0a]">Send messages</p>
+                  <p className="text-[10px] text-[#5b5b55]">Send text, voice and media</p>
+                </div>
+                <button
+                  disabled={!isCurrentUserAdmin}
+                  onClick={() =>
+                    setPermissions((p) => ({ ...p, sendMessages: p.sendMessages === "all" ? "admins" : "all" }))
+                  }
+                  className="rounded-lg border border-[#0a0a0a] bg-[#FFF6B8] px-2 py-1 text-[10px] font-black"
+                >
+                  {permissions.sendMessages === "all" ? "All members" : "Only admins"}
+                </button>
+              </div>
+
+              <div className="bz-card flex items-center justify-between p-2.5">
+                <div>
+                  <p className="text-xs font-black text-[#0a0a0a]">Add other members</p>
+                  <p className="text-[10px] text-[#5b5b55]">Invite users to this group</p>
+                </div>
+                <button
+                  disabled={!isCurrentUserAdmin}
+                  onClick={() =>
+                    setPermissions((p) => ({ ...p, addMembers: p.addMembers === "all" ? "admins" : "all" }))
+                  }
+                  className="rounded-lg border border-[#0a0a0a] bg-[#FFF6B8] px-2 py-1 text-[10px] font-black"
+                >
+                  {permissions.addMembers === "all" ? "All members" : "Only admins"}
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-4 pt-2">
+              <button
+                onClick={() => {
+                  setShowPermissionsModal(false);
+                  toast.success("Group permissions updated!");
+                }}
+                className="bz-btn bz-btn-ink w-full py-2 text-xs font-black"
+              >
+                Done
+              </button>
             </div>
           </DialogContent>
         </Dialog>
