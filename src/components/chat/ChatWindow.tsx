@@ -54,12 +54,21 @@ const ChatWindow = ({
   const [uploading, setUploading] = useState(false);
   const [attachedFile, setAttachedFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const { theme } = useChatTheme();
+    const { theme } = useChatTheme();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const prevThreadIdRef = useRef<string>(thread.id);
+
+  const isLocked = useMemo(() => {
+    try {
+      const list = JSON.parse(localStorage.getItem("buzz:locked-chats") || "[]");
+      return Array.isArray(list) && list.includes(thread.id);
+    } catch {
+      return false;
+    }
+  }, [thread.id]);
 
   const displayName = thread.profile?.display_name || thread.profile?.username || "Unknown";
   const initials = displayName.slice(0, 2).toUpperCase();
@@ -235,9 +244,17 @@ const ChatWindow = ({
               ) : null}
             </div>
 
-            <div>
-              <h2 className="text-sm font-black text-[#0a0a0a] leading-tight group-hover:underline">@{displayName}</h2>
+                        <div>
+              <div className="flex items-center gap-1.5">
+                <h2 className="text-sm font-black text-[#0a0a0a] leading-tight group-hover:underline">@{displayName}</h2>
+                {isLocked && (
+                  <span className="inline-flex items-center gap-0.5 rounded border border-[#0a0a0a] bg-[#FFF6B8] px-1.5 py-0.2 text-[9px] font-black text-[#0a0a0a] shadow-[0_1px_0_0_#0a0a0a]">
+                    🔒 Secret
+                  </span>
+                )}
+              </div>
               {(() => {
+            
                 const isFresh = thread.profile?.last_seen
                   ? Date.now() - new Date(thread.profile.last_seen).getTime() < 90000
                   : false;
@@ -289,11 +306,31 @@ const ChatWindow = ({
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52 rounded-xl border-2 border-[#0a0a0a] bg-white p-1.5 shadow-[0_4px_0_0_#0a0a0a]">
-              <DropdownMenuItem
+                            <DropdownMenuItem
                 onClick={handleOpenProfile}
                 className="cursor-pointer gap-2 rounded-lg text-xs font-bold text-[#0a0a0a] hover:bg-[#FFF6B8]"
               >
                 View Profile (@{displayName})
+              </DropdownMenuItem>
+
+              <DropdownMenuItem
+                onClick={() => {
+                  try {
+                    const list: string[] = JSON.parse(localStorage.getItem("buzz:locked-chats") || "[]");
+                    const next = list.includes(thread.id)
+                      ? list.filter((id) => id !== thread.id)
+                      : [...list, thread.id];
+                    localStorage.setItem("buzz:locked-chats", JSON.stringify(next));
+                    toast.success(list.includes(thread.id) ? "Chat unhidden 🔓" : "Chat locked in Vault 🔒");
+                    window.dispatchEvent(new Event("storage"));
+                  } catch {
+                    toast.error("Failed to update lock");
+                  }
+                }}
+                className="cursor-pointer gap-2 rounded-lg text-xs font-bold text-[#0a0a0a] hover:bg-[#FFF6B8]"
+              >
+                <ShieldAlert className="h-3.5 w-3.5" />
+                {isLocked ? "Unlock / Unhide Chat 🔓" : "Lock / Hide Chat 🔒"}
               </DropdownMenuItem>
 
               <DropdownMenuSeparator className="bg-[#0a0a0a]/10 my-1" />
