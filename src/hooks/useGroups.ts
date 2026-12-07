@@ -47,7 +47,7 @@ export function useGroups(currentUserId: string | undefined) {
     fetchGroups();
   }, [fetchGroups]);
 
-   const createGroup = useCallback(async (name: string, description: string, memberIds: string[]) => {
+  const createGroup = useCallback(async (name: string, description: string, memberIds: string[]) => {
     if (!currentUserId || !name.trim()) return null;
     const id = crypto.randomUUID();
     const { error: gErr } = await supabase.from("groups").insert({
@@ -185,14 +185,40 @@ export function useGroups(currentUserId: string | undefined) {
     }
   }, [fetchGroups]);
 
+  const updateGroupAvatar = useCallback(async (groupId: string, avatarUrl: string) => {
+    const { error } = await supabase
+      .from("groups")
+      .update({ avatar_url: avatarUrl })
+      .eq("id", groupId);
+    if (error) {
+      toast.error("Failed to update group icon: " + error.message);
+    } else {
+      toast.success("Group icon updated successfully! 📸");
+      fetchGroups();
+    }
+  }, [fetchGroups]);
+
   const deleteGroup = useCallback(async (groupId: string) => {
     await supabase.from("groups").delete().eq("id", groupId);
     fetchGroups();
     toast.success("Group deleted");
   }, [fetchGroups]);
 
-    return {
-    groups, loading, createGroup, fetchGroupMessages, sendGroupMessage, deleteGroupMessage,
-    fetchGroupMembers, addMember, removeMember, leaveGroup, updateMemberRole, updateGroupInfo, deleteGroup, refetch: fetchGroups,
+  return {
+    groups,
+    loading,
+    createGroup,
+    fetchGroupMessages,
+    sendGroupMessage,
+    deleteGroupMessage,
+    fetchGroupMembers,
+    addMember,
+    removeMember,
+    leaveGroup,
+    updateMemberRole,
+    updateGroupInfo,
+    updateGroupAvatar,
+    deleteGroup,
+    refetch: fetchGroups,
   };
 }
