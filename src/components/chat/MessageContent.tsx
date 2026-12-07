@@ -283,12 +283,15 @@ function ChatImageWithLightbox({ src, caption }: { src: string; caption?: string
           onClick={() => setIsOpen(true)}
           className="group relative cursor-pointer overflow-hidden rounded-xl border-2 border-[#0a0a0a] transition-all hover:shadow-[0_4px_0_0_#0a0a0a]"
         >
+          
           <img
             src={src}
             alt="Attached media"
             loading="lazy"
+            decoding="async"
             className="max-h-72 w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
+
           <div className="absolute inset-0 flex items-center justify-center bg-black/20 opacity-0 backdrop-blur-[1px] transition-opacity group-hover:opacity-100">
             <span className="flex items-center gap-1 rounded-full border border-white/40 bg-black/60 px-2.5 py-1 text-[10px] font-bold text-white shadow-md">
               <Maximize2 className="h-3 w-3" /> View HD
