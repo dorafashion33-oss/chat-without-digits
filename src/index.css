@@ -658,3 +658,16 @@
   color: hsl(var(--guest-story-accent));
   border-color: hsl(var(--guest-story-accent) / 0.65);
 }
+
+/* ⚡ Ultra-Smooth Mode (2GB RAM Engine - Zero Lag / Zero Choke) */
+[data-ultra-smooth="true"] *,
+.ultra-smooth-mode * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  will-change: auto !important;
+}
+
+[data-ultra-smooth="true"] .chat-messages-shell {
+  transform: translateZ(0);
+  -webkit-overflow-scrolling: touch;
+}
