@@ -1,7 +1,8 @@
 import { compressImage } from "@/lib/imageCompress";
 import { useState, useRef, useEffect, useMemo } from "react";
-import { Phone, Video, Send, ArrowLeft, Smile, Trash2, Reply, X, Paperclip, Check, CheckCheck, MoreVertical, Eraser, VolumeX, Volume2, ShieldAlert } from "lucide-react";
+import { Phone, Video, Send, ArrowLeft, Smile, Trash2, Reply, X, Paperclip, Check, CheckCheck, MoreVertical, Eraser, VolumeX, Volume2, ShieldAlert, Heart } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { motion, AnimatePresence } from "framer-motion";
 import { type ChatThread, type DbMessage, type DbProfile } from "@/hooks/useRealtimeMessages";
 import MessageReactions from "./MessageReactions";
 import EmojiPicker from "./EmojiPicker";
@@ -154,7 +155,8 @@ const ChatWindow = ({
       textToSend = `[reply:${replyTo.id}]${replyTo.text.slice(0, 60)}[/reply]\n${textToSend}`;
     }
 
-    onSendMessage(thread.id, textToSend);
+    if ("vibrate" in navigator) navigator.vibrate(25);
+onSendMessage(thread.id, textToSend);
     setInput("");
     setReplyTo(null);
   };
@@ -399,9 +401,23 @@ const ChatWindow = ({
         {thread.messages.map((msg) => {
           const isOwn = msg.sender_id === currentUserId;
           return (
-            <div key={msg.id} className={`flex flex-col ${isOwn ? "items-end" : "items-start"} group/msg`}>
-              <div
-                className={`max-w-[80%] rounded-2xl border-2 border-[#0a0a0a] px-3.5 py-2.5 text-xs font-medium shadow-[0_3px_0_0_#0a0a0a] ${
+                        <div key={msg.id} className={`relative flex flex-col ${isOwn ? "items-end" : "items-start"} group/msg overflow-visible`}>
+              {/* Swipe-to-reply container with Framer Motion */}
+              <motion.div
+                drag="x"
+                dragConstraints={{ left: 0, right: 0 }}
+                dragElastic={{ left: 0.05, right: 0.45 }}
+                onDragEnd={(_, info) => {
+                  if (info.offset.x > 50) {
+                    if ("vibrate" in navigator) navigator.vibrate(35);
+                    setReplyTo(msg);
+                  }
+                }}
+                onDoubleClick={() => {
+                  if ("vibrate" in navigator) navigator.vibrate([20, 30]);
+                  toast("❤️ Liked message", { duration: 1500 });
+                }}
+                className={`relative max-w-[82%] cursor-pointer select-none rounded-2xl border-2 border-[#0a0a0a] px-3.5 py-2.5 text-xs font-medium shadow-[0_3px_0_0_#0a0a0a] transition-shadow active:shadow-[0_1px_0_0_#0a0a0a] ${
                   isOwn
                     ? "bg-[#FFF6B8] text-[#0a0a0a]"
                     : isPhotoTheme(theme)
@@ -423,14 +439,17 @@ const ChatWindow = ({
                     </span>
                   )}
                 </div>
-              </div>
+              </motion.div>
 
               {/* Action Buttons */}
               <div className="opacity-0 group-hover/msg:opacity-100 flex items-center gap-1 mt-1 transition-opacity">
                 <button
-                  onClick={() => setReplyTo(msg)}
+                  onClick={() => {
+                    if ("vibrate" in navigator) navigator.vibrate(20);
+                    setReplyTo(msg);
+                  }}
                   className="rounded border border-[#0a0a0a] bg-white p-1 shadow-[0_1px_0_0_#0a0a0a] hover:bg-[#FFF6B8]"
-                  title="Reply"
+                  title="Reply (Swipe right also works!)"
                 >
                   <Reply className="h-3 w-3" />
                 </button>
