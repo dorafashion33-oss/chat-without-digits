@@ -45,7 +45,7 @@ const EmojiPicker = ({ onSelect, onGifSelect }: EmojiPickerProps) => {
   };
 
   const handleStickerSelect = (sticker: string) => {
-    onSelect(sticker);
+    onSelect(`[sticker]${sticker}[/sticker]`);
     setOpen(false);
   };
 
