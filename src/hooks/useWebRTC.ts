@@ -39,6 +39,14 @@ export function useWebRTC(currentUserId: string | undefined) {
   const durationIntervalRef = useRef<ReturnType<typeof setInterval>>();
   const callingTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
   const offlineWarningTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
+  const pingIntervalRef = useRef<ReturnType<typeof setInterval>>();
+  const screenStreamRef = useRef<MediaStream | null>(null);
+
+  // Live Screen Share & Network Health States
+  const [isScreenSharing, setIsScreenSharing] = useState(false);
+  const [isRemoteScreenSharing, setIsRemoteScreenSharing] = useState(false);
+  const [networkPing, setNetworkPing] = useState<number>(18);
+  const [networkQuality, setNetworkQuality] = useState<"excellent" | "fair" | "poor">("excellent");
 
   const { playRingtone, playDialTone, stopSound } = useCallSounds();
 
@@ -120,19 +128,28 @@ export function useWebRTC(currentUserId: string | undefined) {
     [stopSound, saveCallRecord]
   );
 
+  // Studio-Quality 48kHz Full-Band Opus Constraints
+  const HD_AUDIO_CONSTRAINTS = {
+    channelCount: 2,
+    sampleRate: 48000,
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: true,
+  };
+
   const requestPermission = useCallback(async (type: CallType): Promise<boolean> => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-        video: type === "video",
+        audio: HD_AUDIO_CONSTRAINTS,
+        video: type === "video" ? { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } : false,
       });
       stream.getTracks().forEach((t) => t.stop());
       return true;
     } catch {
       toast.error(
         type === "video"
-          ? "Camera aur microphone ki permission deni hogi"
-          : "Microphone ki permission deni hogi"
+          ? "Camera aur microphone ki permission allow karein"
+          : "Microphone ki permission allow karein"
       );
       return false;
     }
@@ -141,8 +158,8 @@ export function useWebRTC(currentUserId: string | undefined) {
   const getMedia = useCallback(async (type: CallType) => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-        video: type === "video",
+        audio: HD_AUDIO_CONSTRAINTS,
+        video: type === "video" ? { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } : false,
       });
       localStreamRef.current = stream;
       if (localVideoRef.current) localVideoRef.current.srcObject = stream;
@@ -203,6 +220,23 @@ export function useWebRTC(currentUserId: string | undefined) {
             callDurationRef.current += 1;
             setCallDuration(callDurationRef.current);
           }, 1000);
+
+          // WebRTC getStats Ping & Health Monitor (Every 2s)
+          pingIntervalRef.current = setInterval(async () => {
+            if (!pcRef.current) return;
+            try {
+              const stats = await pcRef.current.getStats();
+              stats.forEach((report) => {
+                if (report.type === "candidate-pair" && report.state === "succeeded") {
+                  const rtt = report.currentRoundTripTime ? Math.round(report.currentRoundTripTime * 1000) : 18;
+                  setNetworkPing(rtt);
+                  if (rtt < 70) setNetworkQuality("excellent");
+                  else if (rtt < 220) setNetworkQuality("fair");
+                  else setNetworkQuality("poor");
+                }
+              });
+            } catch {}
+          }, 2000);
         } else if (pc.connectionState === "disconnected" || pc.connectionState === "failed") {
           cleanup();
         }
@@ -376,6 +410,85 @@ export function useWebRTC(currentUserId: string | undefined) {
       return false;
     }
   }, []);
+  
+  // Live 1-Tap Screen Sharing with Zero Disconnection Track Swap
+  const stopScreenShare = useCallback(async () => {
+    if (screenStreamRef.current) {
+      screenStreamRef.current.getTracks().forEach((t) => t.stop());
+      screenStreamRef.current = null;
+    }
+    setIsScreenSharing(false);
+
+    // Revert WebRTC sender track back to camera video track
+    if (pcRef.current && localStreamRef.current) {
+      const originalVideoTrack = localStreamRef.current.getVideoTracks()[0];
+      const videoSender = pcRef.current.getSenders().find((s) => s.track && s.track.kind === "video");
+      if (videoSender && originalVideoTrack) {
+        await videoSender.replaceTrack(originalVideoTrack);
+      }
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = localStreamRef.current;
+      }
+    }
+
+    const rId = remoteUserIdRef.current;
+    if (rId && currentUserIdRef.current) {
+      sendDirectSignal(rId, "screen-share-status", { from: currentUserIdRef.current, active: false });
+    }
+    toast.info("Screen sharing ended");
+  }, [sendDirectSignal]);
+
+  const startScreenShare = useCallback(async (): Promise<boolean> => {
+    if (!pcRef.current) {
+      toast.error("Active call me hi screen share ho sakta hai");
+      return false;
+    }
+
+    if (isScreenSharing) {
+      await stopScreenShare();
+      return false;
+    }
+
+    try {
+      const displayStream = await navigator.mediaDevices.getDisplayMedia({
+        video: { cursor: "always" } as any,
+        audio: false,
+      });
+
+      const screenTrack = displayStream.getVideoTracks()[0];
+      if (!screenTrack) return false;
+
+      screenStreamRef.current = displayStream;
+
+      // Handle user stopping share via browser system bar
+      screenTrack.onended = () => {
+        void stopScreenShare();
+      };
+
+      // Live track swap in PeerConnection
+      const videoSender = pcRef.current.getSenders().find((s) => s.track && s.track.kind === "video");
+      if (videoSender) {
+        await videoSender.replaceTrack(screenTrack);
+      } else {
+        pcRef.current.addTrack(screenTrack, displayStream);
+      }
+
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = displayStream;
+      }
+
+      setIsScreenSharing(true);
+      const rId = remoteUserIdRef.current;
+      if (rId && currentUserIdRef.current) {
+        sendDirectSignal(rId, "screen-share-status", { from: currentUserIdRef.current, active: true });
+      }
+      toast.success("Screen sharing started 📺");
+      return true;
+    } catch (err) {
+      console.warn("Screen share cancelled:", err);
+      return false;
+    }
+  }, [isScreenSharing, stopScreenShare, sendDirectSignal]);
 
   // Persistent User Inbox Signaling Channel
   useEffect(() => {
@@ -424,6 +537,11 @@ export function useWebRTC(currentUserId: string | undefined) {
           } catch {}
         }
       })
+      .on("broadcast", { event: "screen-share-status" }, (payload) => {
+        const active = payload.payload?.active ?? false;
+        setIsRemoteScreenSharing(active);
+        if (active) toast.info("Opposite user started screen sharing 📺");
+      })
       .on("broadcast", { event: "call-end" }, () => {
         cleanup();
         toast.info("Call ended");
@@ -463,6 +581,12 @@ export function useWebRTC(currentUserId: string | undefined) {
     localVideoRef,
     remoteVideoRef,
     isRemoteOnline,
+    isScreenSharing,
+    isRemoteScreenSharing,
+    networkPing,
+    networkQuality,
+    startScreenShare,
+    stopScreenShare,
     startCall,
     endCall,
     acceptCall,
