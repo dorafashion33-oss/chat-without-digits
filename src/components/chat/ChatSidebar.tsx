@@ -511,13 +511,23 @@ const ChatSidebar = ({
       <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
         {filtered.length === 0 && matchingGlobalUsers.length === 0 ? (
           <div className="p-8 text-center">
-            <p className="text-xs font-bold text-[#5b5b55]">
+                        <p className="text-xs font-bold text-[#5b5b55]">
               {vaultUnlocked
                 ? "No locked chats right now. Lock a chat to keep it secret."
                 : cleanSearch
                 ? `No user or chat found for "${searchQuery}"`
                 : "No conversations found"}
             </p>
+            {vaultUnlocked && (
+              <button
+                type="button"
+                onClick={() => setShowHidePickerModal(true)}
+                className="bz-btn bz-btn-yellow mt-4 px-4 py-2 text-xs font-black inline-flex items-center gap-1.5 shadow-[0_3px_0_0_#0a0a0a]"
+              >
+                <Plus className="h-4 w-4 stroke-[3]" />
+                + Add more (चैट छुपाएं)
+              </button>
+            )}
             {!vaultUnlocked && !cleanSearch && (
               <button
                 onClick={() => setShowNewChat(true)}
@@ -713,10 +723,24 @@ const ChatSidebar = ({
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
-                  </div>
+                 </div>
                 </div>
               );
             })}
+
+            {/* When Vault is unlocked: Show "+ Add more" button directly below all hidden chats */}
+            {vaultUnlocked && (
+              <div className="pt-2 pb-6 px-1">
+                <button
+                  type="button"
+                  onClick={() => setShowHidePickerModal(true)}
+                  className="w-full py-3 px-4 rounded-2xl border-2 border-dashed border-[#0a0a0a] bg-white hover:bg-[#FFF6B8] text-[#0a0a0a] text-xs font-black flex items-center justify-center gap-2 shadow-[0_2px_0_0_#0a0a0a] transition-all active:translate-y-0.5"
+                >
+                  <Plus className="h-4 w-4 stroke-[3]" />
+                  <span>+ Add more (और चैट छुपाएं)</span>
+                </button>
+              </div>
+            )}
 
             {/* Global Buzz Users Section (When searching) */}
             {matchingGlobalUsers.length > 0 && (
