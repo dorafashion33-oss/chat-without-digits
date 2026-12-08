@@ -80,6 +80,12 @@ const Index = () => {
     localVideoRef,
     remoteVideoRef,
     isRemoteOnline,
+    isScreenSharing,
+    isRemoteScreenSharing,
+    networkPing,
+    networkQuality,
+    startScreenShare,
+    stopScreenShare,
     startCall,
     endCall,
     acceptCall,
@@ -320,6 +326,11 @@ const Index = () => {
             localVideoRef={localVideoRef as React.RefObject<HTMLVideoElement>}
             remoteVideoRef={remoteVideoRef as React.RefObject<HTMLVideoElement>}
             isRemoteOnline={isRemoteOnline}
+            isScreenSharing={isScreenSharing}
+            isRemoteScreenSharing={isRemoteScreenSharing}
+            networkPing={networkPing}
+            networkQuality={networkQuality}
+            onToggleScreenShare={isScreenSharing ? stopScreenShare : startScreenShare}
             onEndCall={endCall}
             onAccept={acceptCall}
             onReject={rejectCall}
