@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { type ChatThread, type DbMessage, type DbProfile } from "@/hooks/useRealtimeMessages";
 import MessageReactions from "./MessageReactions";
 import EmojiPicker from "./EmojiPicker";
-import MessageForwardDialog from "./MessageForwardDialog";
+import MessageForwardDialog { type ForwardRecipient } from "./MessageForwardDialog";
 import UserProfileDialog from "./UserProfileDialog";
 import VoiceMessageButton from "./VoiceMessageButton";
 import MessageContent from "./MessageContent";
@@ -566,9 +566,9 @@ onSendMessage(thread.id, textToSend);
           </div>
         )}
 
-        <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2">
           <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileSelect} />
-                    <button
+          <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
             className="grid h-10 w-10 place-items-center rounded-xl border-2 border-[#0a0a0a] bg-white shadow-[0_2px_0_0_#0a0a0a] hover:bg-[#FFF6B8] shrink-0"
@@ -577,7 +577,7 @@ onSendMessage(thread.id, textToSend);
             <Paperclip className="h-4 w-4 text-[#0a0a0a]" />
           </button>
 
-          {/* WhatsApp-Style Emoji, Stickers & GIF Picker */}
+          {/* Attach ke right me WhatsApp-Style Emoji, Stickers & GIF Picker */}
           <EmojiPicker
             onSelect={(item) => {
               if (item.startsWith("[sticker]") || item.startsWith("[gif]")) {
@@ -592,7 +592,6 @@ onSendMessage(thread.id, textToSend);
           />
 
           <div className="relative flex-1">
-
             <input
               type="text"
               value={input}
