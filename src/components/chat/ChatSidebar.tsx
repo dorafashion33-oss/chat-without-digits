@@ -100,7 +100,10 @@ const ChatSidebar = ({
 
   const allFolders = useMemo(() => ["All", "Unread", ...DEFAULT_FOLDERS, ...customFolders], [customFolders]);
 
-    // Filter out locked chats from normal view unless Vault is unlocked.
+  // Clean search string (strips '@' prefix and extra spaces)
+  const cleanSearch = searchQuery.trim().toLowerCase().replace(/^@/, "");
+
+  // Filter out locked chats from normal view unless Vault is unlocked.
   // When Vault is unlocked, reconstruct and show ALL locked profiles even if they don't have past messages yet!
   const filtered = useMemo(() => {
     if (vaultUnlocked) {
@@ -117,8 +120,10 @@ const ChatSidebar = ({
           } as ChatThread;
         })
         .filter((t) => {
-          const name = t.profile?.display_name || t.profile?.username || "";
-          return name.toLowerCase().includes(searchQuery.toLowerCase());
+          if (!cleanSearch) return true;
+          const name = (t.profile?.display_name || "").toLowerCase();
+          const uname = (t.profile?.username || "").toLowerCase();
+          return uname.includes(cleanSearch) || name.includes(cleanSearch);
         });
     }
 
@@ -127,15 +132,33 @@ const ChatSidebar = ({
       const isLocked = lockedChatIds.includes(t.id);
       if (isLocked) return false;
 
-      const name = t.profile?.display_name || t.profile?.username || "";
-      const matchesSearch = name.toLowerCase().includes(searchQuery.toLowerCase());
-      if (!matchesSearch) return false;
+      if (cleanSearch) {
+        const name = (t.profile?.display_name || "").toLowerCase();
+        const uname = (t.profile?.username || "").toLowerCase();
+        const matchesName = uname.includes(cleanSearch) || name.includes(cleanSearch);
+        const matchesMsg = t.messages.some((m) => m.text?.toLowerCase().includes(cleanSearch));
+        if (!matchesName && !matchesMsg) return false;
+      }
 
       if (activeFolder === "All") return true;
       if (activeFolder === "Unread") return t.unreadCount > 0;
       return assignments[t.id] === activeFolder;
     });
-  }, [threads, profiles, searchQuery, activeFolder, assignments, lockedChatIds, vaultUnlocked]);
+  }, [threads, profiles, cleanSearch, activeFolder, assignments, lockedChatIds, vaultUnlocked]);
+
+  // Global search for registered Buzz users who don't have an active conversation thread yet
+  const matchingGlobalUsers = useMemo(() => {
+    if (!cleanSearch || vaultUnlocked) return [];
+    const existingThreadUserIds = new Set(threads.map((t) => t.id));
+    return profiles.filter((p) => {
+      if (p.username === username) return false; // exclude self
+      if (existingThreadUserIds.has(p.user_id)) return false; // already in threads list
+      if (lockedChatIds.includes(p.user_id)) return false; // hide if locked
+      const u = (p.username || "").toLowerCase();
+      const d = (p.display_name || "").toLowerCase();
+      return u.includes(cleanSearch) || d.includes(cleanSearch);
+    });
+  }, [cleanSearch, vaultUnlocked, profiles, username, threads, lockedChatIds]);
 
   // Universal search: Buzz ke sabhi registered users (profiles) + active threads jinhe hide kiya ja sake
   const availableToHide = useMemo(() => {
@@ -198,7 +221,7 @@ const ChatSidebar = ({
     });
   };
 
-    const handleHideChat = (threadId: string, name: string) => {
+  const handleHideChat = (threadId: string, name: string) => {
     setLockedChatIds((prev) => (prev.includes(threadId) ? prev : [...prev, threadId]));
     toast.success(`@${name} hidden in Vault 🔒`);
     setShowHidePickerModal(false);
@@ -225,12 +248,11 @@ const ChatSidebar = ({
       setShowHidePickerModal(true); // PIN daalne ke baad username choose karne ka popup
       return;
     }
-        if (savedPin === enteredPin) {
+    if (savedPin === enteredPin) {
       setVaultUnlocked(true);
       setPinDialogOpen(false);
       setEnteredPin("");
       toast.success("Vault Unlocked! Secret chats visible 🔓");
-      // Agar pehle se koi chat hide nahi hai, tabhi search picker modal turant open karein
       if (lockedChatIds.length === 0) {
         setShowHidePickerModal(true);
       }
@@ -239,7 +261,7 @@ const ChatSidebar = ({
       setEnteredPin("");
     }
   };
-      
+
   const togglePin = (id: string) => {
     setPinned((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
     toast.success(pinned.includes(id) ? "Chat unpinned" : "Chat pinned");
@@ -251,7 +273,7 @@ const ChatSidebar = ({
   };
 
   return (
-        <div className="flex h-full flex-col border-r-2 border-[#0B192C] bg-[#FAF9F6] pb-16 lg:pb-0">
+    <div className="flex h-full flex-col border-r-2 border-[#0B192C] bg-[#FAF9F6] pb-16 lg:pb-0">
       {/* Arattai x Buzz Header */}
       <div className="flex items-center justify-between border-b-2 border-[#0B192C] bg-[#FFF8C5] px-4 py-3.5 shadow-sm">
         <div className="flex items-center gap-2">
@@ -280,7 +302,7 @@ const ChatSidebar = ({
         </div>
       </div>
 
-          {/* Arattai Clean Search Bar */}
+      {/* Arattai Clean Search Bar with 1-Tap Clear */}
       <div className="p-3 border-b-2 border-[#0B192C]/10 bg-white">
         <div className="flex items-center gap-2 rounded-xl border-2 border-[#0B192C] bg-[#FAF9F6] px-3 py-2 shadow-[0_2px_0_0_#0B192C]">
           <Search className="h-4 w-4 text-[#0B192C]/60 flex-shrink-0" />
@@ -288,9 +310,18 @@ const ChatSidebar = ({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search chats, contacts (@handle)..."
+            placeholder="Search chats, messages, @username..."
             className="w-full bg-transparent text-xs font-semibold text-[#0B192C] outline-none placeholder:text-[#0B192C]/40"
           />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              className="p-0.5 rounded-full hover:bg-black/10 text-[#0B192C]/60 hover:text-[#0B192C]"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -314,7 +345,7 @@ const ChatSidebar = ({
         })}
       </div>
 
-              {/* WhatsApp-Style Locked Chats Bar */}
+      {/* WhatsApp-Style Locked Chats Bar */}
       <div className="px-2 pt-2">
         {vaultUnlocked ? (
           <div className="p-2.5 rounded-2xl border-2 border-[#0a0a0a] bg-[#0a0a0a] text-white shadow-[0_3px_0_0_#0a0a0a] space-y-2">
@@ -391,7 +422,7 @@ const ChatSidebar = ({
         </DialogContent>
       </Dialog>
 
-      {/* 🔒 Choose Chat to Hide Modal (With "Not Now / Abhi Nahi" Option) */}
+      {/* 🔒 Choose Chat to Hide Modal */}
       <Dialog open={showHidePickerModal} onOpenChange={setShowHidePickerModal}>
         <DialogContent className="max-w-sm rounded-3xl border-4 border-[#0a0a0a] bg-[#fffbec] p-5 shadow-[0_8px_0_0_#0a0a0a] max-h-[85vh] flex flex-col">
           <DialogHeader>
@@ -427,7 +458,7 @@ const ChatSidebar = ({
                 {threads.length === 0 ? "No active conversations found" : "No matching chats to hide"}
               </div>
             ) : (
-                            availableToHide.map((item) => {
+              availableToHide.map((item) => {
                 const name = item.profile?.display_name || item.profile?.username || "Unknown";
                 const uname = item.profile?.username || name;
                 return (
@@ -476,14 +507,18 @@ const ChatSidebar = ({
         </DialogContent>
       </Dialog>
 
-      {/* Threads List */}
+      {/* Threads & Global Users List */}
       <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
-        {filtered.length === 0 ? (
+        {filtered.length === 0 && matchingGlobalUsers.length === 0 ? (
           <div className="p-8 text-center">
             <p className="text-xs font-bold text-[#5b5b55]">
-              {vaultUnlocked ? "No locked chats right now. Lock a chat to keep it secret." : "No conversations found"}
+              {vaultUnlocked
+                ? "No locked chats right now. Lock a chat to keep it secret."
+                : cleanSearch
+                ? `No user or chat found for "${searchQuery}"`
+                : "No conversations found"}
             </p>
-            {!vaultUnlocked && (
+            {!vaultUnlocked && !cleanSearch && (
               <button
                 onClick={() => setShowNewChat(true)}
                 className="bz-btn bz-btn-yellow mt-3 px-4 py-1.5 text-xs font-bold"
@@ -493,196 +528,243 @@ const ChatSidebar = ({
             )}
           </div>
         ) : (
-          [...pinnedThreads, ...otherThreads].map((t) => {
+          <>
+            {[...pinnedThreads, ...otherThreads].map((t) => {
+              const isSelected = activeChatId === t.id;
+              const name = t.profile?.display_name || t.profile?.username || "Unknown";
+              const lastMsg = t.messages[t.messages.length - 1]?.text || "No messages yet";
+              const isMuted = mutedChats.includes(t.id);
 
-            const isSelected = activeChatId === t.id;
-            const name = t.profile?.display_name || t.profile?.username || "Unknown";
-            const lastMsg = t.messages[t.messages.length - 1]?.text || "No messages yet";
-
-                        const isMuted = mutedChats.includes(t.id);
-
-            return (
-              <div
-                key={t.id}
-                onClick={() => onSelectChat(t.id)}
-                onTouchStart={() => {
-                  const timer = setTimeout(() => {
-                    const el = document.getElementById(`dots-btn-${t.id}`);
-                    el?.click();
-                  }, 500); // 500ms long-press
-                  setLongPressTimer(timer);
-                }}
-                onTouchEnd={() => {
-                  if (longPressTimer) clearTimeout(longPressTimer);
-                }}
-                onTouchMove={() => {
-                  if (longPressTimer) clearTimeout(longPressTimer);
-                }}
-                className={`group flex items-center gap-3 rounded-2xl p-3 cursor-pointer transition-all border-2 relative ${
-                  isSelected
-                    ? "border-[#0a0a0a] bg-[#FFF6B8] shadow-[0_4px_0_0_#0a0a0a]"
-                    : "border-transparent bg-white/70 hover:border-[#0a0a0a] hover:bg-white hover:shadow-[0_2px_0_0_#0a0a0a]"
-                }`}
-              >
-                                <div className="relative flex-shrink-0">
-                  <div className="h-11 w-11 rounded-full border-2 border-[#0a0a0a] overflow-hidden bg-white shadow-[0_2px_0_0_#0a0a0a]">
-                    {t.profile?.avatar_url ? (
-                      <img
-                        src={t.profile.avatar_url}
-                        alt={name}
-                        className="h-full w-full object-cover"
-                        onError={(e) => {
-                          e.currentTarget.style.display = "none";
-                        }}
-                      />
-                    ) : null}
-                    <div
-                      className={`h-full w-full gradient-brand flex items-center justify-center text-white font-extrabold text-sm ${
-                        t.profile?.avatar_url ? "hidden" : "flex"
-                      }`}
-                    >
-                      {name.slice(0, 2).toUpperCase()}
+              return (
+                <div
+                  key={t.id}
+                  onClick={() => onSelectChat(t.id)}
+                  onTouchStart={() => {
+                    const timer = setTimeout(() => {
+                      const el = document.getElementById(`dots-btn-${t.id}`);
+                      el?.click();
+                    }, 500); // 500ms long-press
+                    setLongPressTimer(timer);
+                  }}
+                  onTouchEnd={() => {
+                    if (longPressTimer) clearTimeout(longPressTimer);
+                  }}
+                  onTouchMove={() => {
+                    if (longPressTimer) clearTimeout(longPressTimer);
+                  }}
+                  className={`group flex items-center gap-3 rounded-2xl p-3 cursor-pointer transition-all border-2 relative ${
+                    isSelected
+                      ? "border-[#0a0a0a] bg-[#FFF6B8] shadow-[0_4px_0_0_#0a0a0a]"
+                      : "border-transparent bg-white/70 hover:border-[#0a0a0a] hover:bg-white hover:shadow-[0_2px_0_0_#0a0a0a]"
+                  }`}
+                >
+                  <div className="relative flex-shrink-0">
+                    <div className="h-11 w-11 rounded-full border-2 border-[#0a0a0a] overflow-hidden bg-white shadow-[0_2px_0_0_#0a0a0a]">
+                      {t.profile?.avatar_url ? (
+                        <img
+                          src={t.profile.avatar_url}
+                          alt={name}
+                          className="h-full w-full object-cover"
+                          onError={(e) => {
+                            e.currentTarget.style.display = "none";
+                          }}
+                        />
+                      ) : null}
+                      <div
+                        className={`h-full w-full gradient-brand flex items-center justify-center text-white font-extrabold text-sm ${
+                          t.profile?.avatar_url ? "hidden" : "flex"
+                        }`}
+                      >
+                        {name.slice(0, 2).toUpperCase()}
+                      </div>
                     </div>
-                  </div>
-                
-                  {(() => {
-                    const isFresh = t.profile?.last_seen
-                      ? Date.now() - new Date(t.profile.last_seen).getTime() < 90000
-                      : false;
-                    return Boolean(t.profile?.is_online && isFresh) ? (
-                      <span className="absolute bottom-0 right-0 flex h-3.5 w-3.5 items-center justify-center">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                        <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500 border border-[#0a0a0a]" />
-                      </span>
-                    ) : null;
-                  })()}
-                </div>
 
-                                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <p className="text-xs font-extrabold text-[#0a0a0a] truncate">@{name}</p>
-                      {vaultUnlocked && (
-                        <span className="text-[9px] font-black bg-[#FFF6B8] text-[#0a0a0a] border border-[#0a0a0a] px-1 py-0.2 rounded shadow-[0_1px_0_0_#0a0a0a]">
-                          🔒 Hidden
+                    {(() => {
+                      const isFresh = t.profile?.last_seen
+                        ? Date.now() - new Date(t.profile.last_seen).getTime() < 90000
+                        : false;
+                      return Boolean(t.profile?.is_online && isFresh) ? (
+                        <span className="absolute bottom-0 right-0 flex h-3.5 w-3.5 items-center justify-center">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                          <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500 border border-[#0a0a0a]" />
                         </span>
-                      )}
+                      ) : null;
+                    })()}
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <p className="text-xs font-extrabold text-[#0a0a0a] truncate">@{name}</p>
+                        {vaultUnlocked && (
+                          <span className="text-[9px] font-black bg-[#FFF6B8] text-[#0a0a0a] border border-[#0a0a0a] px-1 py-0.2 rounded shadow-[0_1px_0_0_#0a0a0a]">
+                            🔒 Hidden
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {vaultUnlocked ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleUnhideChat(t.id, name);
+                            }}
+                            className="bz-btn bz-btn-white text-[9px] px-2 py-0.5 font-bold hover:bg-amber-100 shrink-0"
+                            title="Unhide chat"
+                          >
+                            Unhide 🔓
+                          </button>
+                        ) : (
+                          <>
+                            {isMuted && <VolumeX className="h-3 w-3 text-[#5b5b55]" />}
+                            {pinned.includes(t.id) && <Pin className="h-3 w-3 text-[#0a0a0a]" />}
+                          </>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      {vaultUnlocked ? (
+                    <p className="text-[11px] font-medium text-[#5b5b55] truncate mt-0.5">{lastMsg}</p>
+                  </div>
+
+                  {!vaultUnlocked && t.unreadCount > 0 && (
+                    <span className="grid h-5 w-5 place-items-center rounded-full border border-[#0a0a0a] bg-[#FCE314] text-[10px] font-black text-[#0a0a0a] shadow-[0_1px_0_0_#0a0a0a] animate-pulse">
+                      {t.unreadCount}
+                    </span>
+                  )}
+
+                  {/* 3-Dots Action Menu */}
+                  <div onClick={(e) => e.stopPropagation()}>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          id={`dots-btn-${t.id}`}
+                          className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg hover:bg-[#0a0a0a]/10 text-[#0a0a0a] transition-opacity"
+                          title="Chat Options"
+                        >
+                          <MoreVertical className="h-4 w-4" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-48 rounded-xl border-2 border-[#0a0a0a] bg-white p-1 shadow-[0_4px_0_0_#0a0a0a]">
+                        {vaultUnlocked ? (
+                          <DropdownMenuItem
+                            onClick={() => handleUnhideChat(t.id, name)}
+                            className="cursor-pointer gap-2 rounded-lg text-xs font-bold text-[#0a0a0a] hover:bg-[#FFF6B8]"
+                          >
+                            <Unlock className="h-3.5 w-3.5 text-emerald-600" />
+                            Unhide Chat (अनहाइड करें 🔓)
+                          </DropdownMenuItem>
+                        ) : (
+                          <DropdownMenuItem
+                            onClick={() => handleToggleLock(t.id)}
+                            className="cursor-pointer gap-2 rounded-lg text-xs font-bold text-[#0a0a0a] hover:bg-[#FFF6B8]"
+                          >
+                            <Lock className="h-3.5 w-3.5 text-amber-600" />
+                            Hide Chat (चैट छुपाएं 🔒)
+                          </DropdownMenuItem>
+                        )}
+
+                        <DropdownMenuItem
+                          onClick={() => togglePin(t.id)}
+                          className="cursor-pointer gap-2 rounded-lg text-xs font-bold text-[#0a0a0a] hover:bg-[#FFF6B8]"
+                        >
+                          {pinned.includes(t.id) ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
+                          {pinned.includes(t.id) ? "Unpin Chat" : "Pin Chat"}
+                        </DropdownMenuItem>
+
+                        <DropdownMenuItem
+                          onClick={() => {
+                            const updated = isMuted ? mutedChats.filter((x) => x !== t.id) : [...mutedChats, t.id];
+                            setMutedChats(updated);
+                            localStorage.setItem("buzz:muted-chats", JSON.stringify(updated));
+                            toast.success(isMuted ? "Chat unmuted" : "Chat muted");
+                          }}
+                          className="cursor-pointer gap-2 rounded-lg text-xs font-bold text-[#0a0a0a] hover:bg-[#FFF6B8]"
+                        >
+                          {isMuted ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+                          {isMuted ? "Unmute Notifications" : "Mute Notifications"}
+                        </DropdownMenuItem>
+
+                        <DropdownMenuSeparator className="bg-[#0a0a0a]/10 my-1" />
+
+                        <DropdownMenuItem
+                          onClick={() => {
+                            if (confirm(`Clear all messages in chat with @${name}?`)) {
+                              onClearChat?.(t.id);
+                              toast.success("Chat cleared");
+                            }
+                          }}
+                          className="cursor-pointer gap-2 rounded-lg text-xs font-bold text-amber-600 hover:bg-amber-50"
+                        >
+                          <Eraser className="h-3.5 w-3.5" />
+                          Clear Chat (खाली करें)
+                        </DropdownMenuItem>
+
+                        <DropdownMenuItem
+                          onClick={() => {
+                            if (confirm(`Delete conversation with @${name}?`)) {
+                              onDeleteChat?.(t.id);
+                              toast.success("Chat deleted");
+                            }
+                          }}
+                          className="cursor-pointer gap-2 rounded-lg text-xs font-bold text-red-600 hover:bg-red-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Delete Chat (हटाएं)
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Global Buzz Users Section (When searching) */}
+            {matchingGlobalUsers.length > 0 && (
+              <div className="pt-3 pb-1">
+                <div className="px-2 py-1 text-[11px] font-black uppercase tracking-wider text-[#5b5b55] flex items-center justify-between">
+                  <span>Buzz Users (@handle)</span>
+                  <span className="text-[10px] font-mono bg-white border border-[#0a0a0a] px-1.5 py-0.2 rounded">
+                    {matchingGlobalUsers.length} found
+                  </span>
+                </div>
+                <div className="space-y-1.5 mt-1">
+                  {matchingGlobalUsers.map((u) => {
+                    const displayName = u.display_name || u.username;
+                    return (
+                      <div
+                        key={u.user_id}
+                        onClick={() => {
+                          onStartChat(u.user_id);
+                          setSearchQuery("");
+                        }}
+                        className="flex items-center justify-between p-2.5 rounded-2xl border-2 border-[#0a0a0a] bg-white hover:bg-[#FFF6B8] cursor-pointer transition-all shadow-[0_2px_0_0_#0a0a0a] active:translate-y-0.5"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="h-10 w-10 rounded-full border-2 border-[#0a0a0a] overflow-hidden bg-white shrink-0 flex items-center justify-center font-black text-xs shadow-[0_1px_0_0_#0a0a0a]">
+                            {u.avatar_url ? (
+                              <img src={u.avatar_url} alt="" className="h-full w-full object-cover" />
+                            ) : (
+                              displayName.slice(0, 2).toUpperCase()
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-black text-[#0a0a0a] truncate">@{u.username}</p>
+                            <p className="text-[10px] text-[#5b5b55] truncate">{u.bio || displayName}</p>
+                          </div>
+                        </div>
                         <button
                           type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleUnhideChat(t.id, name);
-                          }}
-                          className="bz-btn bz-btn-white text-[9px] px-2 py-0.5 font-bold hover:bg-amber-100 shrink-0"
-                          title="Unhide chat"
+                          className="bz-btn bz-btn-yellow text-[10px] px-2.5 py-1 font-black shrink-0"
                         >
-                          Unhide 🔓
+                          Chat 💬
                         </button>
-                      ) : (
-                        <>
-                          {isMuted && <VolumeX className="h-3 w-3 text-[#5b5b55]" />}
-                          {pinned.includes(t.id) && <Pin className="h-3 w-3 text-[#0a0a0a]" />}
-                        </>
-                      )}
-                    </div>
-                  </div>
-                  <p className="text-[11px] font-medium text-[#5b5b55] truncate mt-0.5">{lastMsg}</p>
-                </div>
-
-               {!vaultUnlocked && t.unreadCount > 0 && (
-                  <span className="grid h-5 w-5 place-items-center rounded-full border border-[#0a0a0a] bg-[#FCE314] text-[10px] font-black text-[#0a0a0a] shadow-[0_1px_0_0_#0a0a0a] animate-pulse">
-                    {t.unreadCount}
-                  </span>
-                )}
-
-                {/* 3-Dots Action Menu (WhatsApp style) */}
-                <div onClick={(e) => e.stopPropagation()}>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        id={`dots-btn-${t.id}`}
-                        className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg hover:bg-[#0a0a0a]/10 text-[#0a0a0a] transition-opacity"
-                        title="Chat Options"
-                      >
-                        <MoreVertical className="h-4 w-4" />
-                      </button>
-                    </DropdownMenuTrigger>
-                   <DropdownMenuContent align="end" className="w-48 rounded-xl border-2 border-[#0a0a0a] bg-white p-1 shadow-[0_4px_0_0_#0a0a0a]">
-                      {vaultUnlocked ? (
-                        <DropdownMenuItem
-                          onClick={() => handleUnhideChat(t.id, name)}
-                          className="cursor-pointer gap-2 rounded-lg text-xs font-bold text-[#0a0a0a] hover:bg-[#FFF6B8]"
-                        >
-                          <Unlock className="h-3.5 w-3.5 text-emerald-600" />
-                          Unhide Chat (अनहाइड करें 🔓)
-                        </DropdownMenuItem>
-                      ) : (
-                        <DropdownMenuItem
-                          onClick={() => handleToggleLock(t.id)}
-                          className="cursor-pointer gap-2 rounded-lg text-xs font-bold text-[#0a0a0a] hover:bg-[#FFF6B8]"
-                        >
-                          <Lock className="h-3.5 w-3.5 text-amber-600" />
-                          Hide Chat (चैट छुपाएं 🔒)
-                        </DropdownMenuItem>
-                      )}
-
-                      <DropdownMenuItem
-                        onClick={() => togglePin(t.id)}
-                        className="cursor-pointer gap-2 rounded-lg text-xs font-bold text-[#0a0a0a] hover:bg-[#FFF6B8]"
-                      >
-                        {pinned.includes(t.id) ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
-                        {pinned.includes(t.id) ? "Unpin Chat" : "Pin Chat"}
-                      </DropdownMenuItem>
-
-                      <DropdownMenuItem
-                        onClick={() => {
-                          const updated = isMuted ? mutedChats.filter((x) => x !== t.id) : [...mutedChats, t.id];
-                          setMutedChats(updated);
-                          localStorage.setItem("buzz:muted-chats", JSON.stringify(updated));
-                          toast.success(isMuted ? "Chat unmuted" : "Chat muted");
-                        }}
-                        className="cursor-pointer gap-2 rounded-lg text-xs font-bold text-[#0a0a0a] hover:bg-[#FFF6B8]"
-                      >
-                        {isMuted ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
-                        {isMuted ? "Unmute Notifications" : "Mute Notifications"}
-                      </DropdownMenuItem>
-
-                      <DropdownMenuSeparator className="bg-[#0a0a0a]/10 my-1" />
-
-                      <DropdownMenuItem
-                        onClick={() => {
-                          if (confirm(`Clear all messages in chat with @${name}?`)) {
-                            onClearChat?.(t.id);
-                            toast.success("Chat cleared");
-                          }
-                        }}
-                        className="cursor-pointer gap-2 rounded-lg text-xs font-bold text-amber-600 hover:bg-amber-50"
-                      >
-                        <Eraser className="h-3.5 w-3.5" />
-                        Clear Chat (खाली करें)
-                      </DropdownMenuItem>
-
-                      <DropdownMenuItem
-                        onClick={() => {
-                          if (confirm(`Delete conversation with @${name}?`)) {
-                            onDeleteChat?.(t.id);
-                            toast.success("Chat deleted");
-                          }
-                        }}
-                        className="cursor-pointer gap-2 rounded-lg text-xs font-bold text-red-600 hover:bg-red-50"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Delete Chat (हटाएं)
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
-            );
-          })
+            )}
+          </>
         )}
       </div>
 
