@@ -79,8 +79,8 @@ const MessageContent = ({ text }: MessageContentProps) => {
       <ChatImageWithLightbox src={imgMatch[1]} caption={imgMatch[2]} />
     );
   }
-
-  const vidMatch = text.match(/^\[video\](.*?)\[\/video\](?:\n([\s\S]*))?$/);
+  
+   const vidMatch = text.match(/^\[video\](.*?)\[\/video\](?:\n([\s\S]*))?$/);
   if (vidMatch) {
     return (
       <div className="space-y-1.5">
@@ -90,6 +90,37 @@ const MessageContent = ({ text }: MessageContentProps) => {
           className="max-h-64 rounded-xl border-2 border-[#0a0a0a]"
         />
         {vidMatch[2] && <p className="whitespace-pre-wrap break-words">{vidMatch[2]}</p>}
+      </div>
+    );
+  }
+
+  // ─── 5. WhatsApp-Style Animated GIF ───
+  const gifMatch = text.match(/^\[gif\](.*?)\[\/gif\]$/);
+  if (gifMatch) {
+    return (
+      <div className="relative overflow-hidden rounded-2xl border-2 border-[#0a0a0a] shadow-[0_3px_0_0_#0a0a0a] max-w-xs bg-black/5">
+        <img
+          src={gifMatch[1]}
+          alt="GIF"
+          className="w-full h-auto max-h-64 object-cover rounded-2xl select-none"
+          loading="lazy"
+          decoding="async"
+        />
+        <span className="absolute bottom-1.5 left-2 rounded-md bg-black/60 px-1.5 py-0.5 text-[9px] font-black text-white uppercase tracking-wider backdrop-blur-xs">
+          GIF
+        </span>
+      </div>
+    );
+  }
+
+  // ─── 6. WhatsApp-Style Big Floating Sticker ───
+  const stickerMatch = text.match(/^\[sticker\]([\s\S]*?)\[\/sticker\]$/);
+  if (stickerMatch) {
+    return (
+      <div className="flex items-center justify-center p-1 select-none animate-in zoom-in-75 duration-200">
+        <span className="text-6xl filter drop-shadow-md hover:scale-110 transition-transform">
+          {stickerMatch[1]}
+        </span>
       </div>
     );
   }
