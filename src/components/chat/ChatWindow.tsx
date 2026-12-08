@@ -568,15 +568,31 @@ onSendMessage(thread.id, textToSend);
 
         <div className="flex items-center gap-2">
           <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileSelect} />
-          <button
+                    <button
+            type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="grid h-10 w-10 place-items-center rounded-xl border-2 border-[#0a0a0a] bg-white shadow-[0_2px_0_0_#0a0a0a] hover:bg-[#FFF6B8]"
+            className="grid h-10 w-10 place-items-center rounded-xl border-2 border-[#0a0a0a] bg-white shadow-[0_2px_0_0_#0a0a0a] hover:bg-[#FFF6B8] shrink-0"
             title="Attach file"
           >
-            <Paperclip className="h-4 w-4" />
+            <Paperclip className="h-4 w-4 text-[#0a0a0a]" />
           </button>
 
+          {/* WhatsApp-Style Emoji, Stickers & GIF Picker */}
+          <EmojiPicker
+            onSelect={(item) => {
+              if (item.startsWith("[sticker]") || item.startsWith("[gif]")) {
+                onSendMessage(thread.id, item);
+              } else {
+                setInput((prev) => prev + item);
+              }
+            }}
+            onGifSelect={(url) => {
+              onSendMessage(thread.id, `[gif]${url}[/gif]`);
+            }}
+          />
+
           <div className="relative flex-1">
+
             <input
               type="text"
               value={input}
