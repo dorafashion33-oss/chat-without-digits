@@ -25,6 +25,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import MessageContent from "./MessageContent";
 import MessageForwardDialog, { type ForwardRecipient } from "./MessageForwardDialog";
+import EmojiPicker from "./EmojiPicker";
+import VoiceMessageButton from "./VoiceMessageButton";
 import { useChatTheme } from "./ChatThemeProvider";
 import { getChatWallpaperStyle, isPhotoTheme } from "./ChatThemesPanel";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -180,6 +182,28 @@ const GroupChatWindow = ({
         const { error: uploadError } = await supabase.storage.from("chat-media").upload(path, attachedFile);
         if (uploadError) throw uploadError;
         const { data: { publicUrl } } = supabase.storage.from("chat-media").getPublicUrl(path);
+        
+              toast.success("File shared!");
+    } catch {
+      toast.error("Upload failed");
+    } finally {
+      setUploading(false);
+      setAttachedFile(null);
+    }
+  };
+
+  const handleSendDirect = async (content: string) => {
+    try {
+      await supabase.from("group_messages").insert({
+        group_id: group.id,
+        sender_id: currentUserId,
+        text: content,
+      });
+      setTimeout(loadData, 200);
+    } catch {
+      toast.error("Failed to send");
+    }
+  };
 
         const isImg = attachedFile.type.startsWith("image/");
         const isVid = attachedFile.type.startsWith("video/");
@@ -459,15 +483,29 @@ const GroupChatWindow = ({
 
       {/* Input Bar */}
       <div className="border-t-2 border-[#0a0a0a] bg-[#fffbec] p-3">
-        <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2">
           <button
             onClick={() => fileInputRef.current?.click()}
-            className="grid h-10 w-10 place-items-center rounded-xl border-2 border-[#0a0a0a] bg-white text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a] hover:bg-[#FFF6B8]"
+            className="grid h-10 w-10 place-items-center rounded-xl border-2 border-[#0a0a0a] bg-white text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a] hover:bg-[#FFF6B8] shrink-0"
             title="Attach file"
           >
             <Paperclip className="h-4 w-4" />
           </button>
           <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileSelect} />
+
+          {/* Group Emoji, Stickers & GIF Picker */}
+          <EmojiPicker
+            onSelect={(item) => {
+              if (item.startsWith("[sticker]") || item.startsWith("[gif]")) {
+                handleSendDirect(item);
+              } else {
+                setInput((prev) => prev + item);
+              }
+            }}
+            onGifSelect={(url) => {
+              handleSendDirect(`[gif]${url}[/gif]`);
+            }}
+          />
 
           <input
             type="text"
@@ -478,10 +516,19 @@ const GroupChatWindow = ({
             className="flex-1 rounded-xl border-2 border-[#0a0a0a] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a] outline-none placeholder:text-[#0a0a0a]/40"
           />
 
+          {/* Voice Notes for Groups */}
+          <VoiceMessageButton
+            receiverId={group.id}
+            onSendVoice={(voiceUrl, effect) => {
+              const formatted = effect && effect !== "normal" ? `[voice:${effect}]${voiceUrl}` : `[voice]${voiceUrl}[/voice]`;
+              handleSendDirect(formatted);
+            }}
+          />
+
           <button
             onClick={handleSend}
             disabled={uploading || (!input.trim() && !attachedFile)}
-            className="bz-btn bz-btn-yellow grid h-10 w-10 place-items-center rounded-xl p-0 disabled:opacity-40"
+            className="bz-btn bz-btn-yellow grid h-10 w-10 place-items-center rounded-xl p-0 disabled:opacity-40 shrink-0"
             title="Send"
           >
             <Send className="h-4 w-4" />
