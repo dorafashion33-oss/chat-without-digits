@@ -98,11 +98,15 @@ const EmojiPicker = ({ onSelect, onGifSelect }: EmojiPickerProps) => {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button className="rounded-full p-2 transition-colors hover:bg-accent">
-          <Smile className="h-5 w-5 text-muted-foreground" />
+        <button
+          type="button"
+          className="grid h-10 w-10 place-items-center rounded-xl border-2 border-[#0a0a0a] bg-white shadow-[0_2px_0_0_#0a0a0a] hover:bg-[#FFF6B8] transition-colors shrink-0"
+          title="Emoji, Stickers & GIFs"
+        >
+          <Smile className="h-5 w-5 text-[#0a0a0a]" />
         </button>
       </PopoverTrigger>
-      <PopoverContent side="top" align="start" className="w-80 p-0 overflow-hidden">
+      <PopoverContent side="top" align="start" className="w-80 p-0 overflow-hidden rounded-2xl border-2 border-[#0a0a0a] bg-[#fffbec] shadow-[0_6px_0_0_#0a0a0a] z-50">
         {/* Tabs */}
         <div className="flex border-b border-border">
           <button onClick={() => setTab("emoji")} className={`flex-1 py-2.5 text-xs font-medium transition-colors ${tab === "emoji" ? "text-primary border-b-2 border-primary bg-accent/30" : "text-muted-foreground hover:text-foreground"}`}>
