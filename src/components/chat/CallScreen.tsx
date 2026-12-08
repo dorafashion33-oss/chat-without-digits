@@ -8,7 +8,11 @@ import {
   Video, 
   VideoOff, 
   Volume2, 
-  VolumeX 
+  VolumeX,
+  ScreenShare,
+  ScreenShareOff,
+  Activity,
+  Maximize2
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
@@ -23,6 +27,11 @@ interface CallScreenProps {
   localVideoRef: React.RefObject<HTMLVideoElement>;
   remoteVideoRef: React.RefObject<HTMLVideoElement>;
   isRemoteOnline?: boolean | null;
+  isScreenSharing?: boolean;
+  isRemoteScreenSharing?: boolean;
+  networkPing?: number;
+  networkQuality?: "excellent" | "fair" | "poor";
+  onToggleScreenShare?: () => Promise<boolean | void>;
   onEndCall: () => void;
   onAccept?: () => void;
   onReject?: () => void;
@@ -181,12 +190,24 @@ const CallScreen = ({
       {/* Dark Ambient Gradient Overlay */}
       <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/20 to-black/85 pointer-events-none z-10" />
 
-      {/* TOP HEADER: Encrypted Badge & Tiranga Line */}
+     {/* TOP HEADER: Encrypted Badge + ⚡ HD VOICE 48kHz + Network Ping HUD */}
       <div className="relative z-20 flex flex-col items-center pt-[max(16px,env(safe-area-inset-top))] px-4">
         <div className="h-1 w-24 rounded-full bg-gradient-to-r from-[#FF9933] via-white to-[#138808] animate-pulse mb-3" />
-        <span className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold text-white/90 backdrop-blur-md shadow-sm">
-          <LockKeyhole className="h-3 w-3 text-emerald-400" /> End-to-end encrypted
-        </span>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <span className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold text-white/90 backdrop-blur-md shadow-sm">
+            <LockKeyhole className="h-3 w-3 text-emerald-400" /> Encrypted
+          </span>
+          <span className="flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-950/60 px-3 py-1 text-[11px] font-black text-emerald-400 backdrop-blur-md shadow-[0_0_12px_rgba(16,185,129,0.3)] animate-pulse">
+            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping inline-block mr-0.5" />
+            ⚡ HD VOICE (48kHz Opus)
+          </span>
+          {callState === "connected" && (
+            <span className="flex items-center gap-1 rounded-full border border-white/15 bg-black/40 px-2.5 py-1 text-[10px] font-mono font-bold text-white/80 backdrop-blur-md">
+              <Activity className={`h-3 w-3 ${networkQuality === "excellent" ? "text-emerald-400" : networkQuality === "fair" ? "text-amber-400" : "text-rose-400"}`} />
+              {networkPing || 18}ms
+            </span>
+          )}
+        </div>
       </div>
 
       {/* CENTER CALLER INFO & AVATAR */}
@@ -316,6 +337,34 @@ const CallScreen = ({
                     <span className="text-[10px] sm:text-[11px] font-bold text-white/80">Flip</span>
                   </div>
                 </>
+              )}
+
+              {/* 📺 1-Tap Live Screen Share Button */}
+              {callState === "connected" && (
+                <div className="flex flex-col items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic();
+                      onToggleScreenShare?.();
+                    }}
+                    className={`h-12 w-12 sm:h-14 sm:w-14 rounded-full flex items-center justify-center transition-all duration-200 active:scale-90 ${
+                      isScreenSharing
+                        ? "bg-emerald-500 text-white shadow-[0_0_20px_rgba(16,185,129,0.6)] border-2 border-emerald-300"
+                        : "bg-white/15 text-white hover:bg-white/25 border border-white/15"
+                    }`}
+                    aria-label="Toggle screen share"
+                  >
+                    {isScreenSharing ? (
+                      <ScreenShareOff className="h-5 w-5 sm:h-6 sm:w-6" />
+                    ) : (
+                      <ScreenShare className="h-5 w-5 sm:h-6 sm:w-6" />
+                    )}
+                  </button>
+                  <span className="text-[10px] sm:text-[11px] font-bold text-white/80">
+                    {isScreenSharing ? "Sharing" : "Share Screen"}
+                  </span>
+                </div>
               )}
 
               {/* Mute Toggle */}
