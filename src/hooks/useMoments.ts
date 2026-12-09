@@ -125,25 +125,38 @@ export function useMoments(currentUserId: string | undefined) {
     if (!currentUserId) return false;
     let image_url: string | null = null;
 
-    if (imageFile) {
-      if (imageFile.size > 10 * 1024 * 1024) {
-        toast.error("File too large. Max 10MB allowed.");
+        if (imageFile) {
+      const isVideo = imageFile.type.startsWith("video/") || /\.(mp4|webm|mov)$/i.test(imageFile.name);
+      const maxSize = isVideo ? 25 * 1024 * 1024 : 10 * 1024 * 1024;
+
+      if (imageFile.size > maxSize) {
+        toast.error(isVideo ? "Video too large. Max 25MB allowed." : "Image too large. Max 10MB allowed.");
         return false;
       }
-            // Moment photo ko instant 50KB WebP mein compress karna
-      const compressed = await compressImage(imageFile);
-      const ext = compressed.name.split(".").pop() || "webp";
+
+      let fileToUpload: File | Blob = imageFile;
+      let ext = imageFile.name.split(".").pop() || (isVideo ? "mp4" : "webp");
+
+      if (!isVideo) {
+        try {
+          fileToUpload = await compressImage(imageFile);
+          ext = "webp";
+        } catch {
+          fileToUpload = imageFile;
+        }
+      }
+
       const path = `${currentUserId}/${Date.now()}.${ext}`;
       const { error: uploadError } = await supabase.storage
         .from("moments")
-        .upload(path, compressed, { cacheControl: "3600", upsert: false });
+        .upload(path, fileToUpload, { contentType: imageFile.type, cacheControl: "3600", upsert: false });
 
       if (uploadError) {
-        toast.error("Image upload failed: " + uploadError.message);
+        toast.error("Media upload failed: " + uploadError.message);
         return false;
       }
       const { data: urlData } = supabase.storage.from("moments").getPublicUrl(path);
-      image_url = urlData.publicUrl;
+      image_url = isVideo ? `[video]${urlData.publicUrl}[/video]` : urlData.publicUrl;
     }
 
     const { error } = await supabase.from("moments").insert({
