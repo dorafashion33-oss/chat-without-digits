@@ -1,13 +1,11 @@
-import { Search, MessageSquarePlus, Menu, Settings, User, Moon, Sun, Users, LogOut, Pin, PinOff, FolderPlus, MoreVertical, Check, X, Download, Trash2, Eraser, VolumeX, Volume2, Lock, Unlock, Plus } from "lucide-react";
+import { Search, MessageSquarePlus, Users, Pin, PinOff, MoreVertical, X, Trash2, Eraser, VolumeX, Volume2, Lock, Unlock, Plus } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useTheme } from "next-themes";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuLabel } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import NewChatDialog from "./NewChatDialog";
-import InstallAppDialog from "./InstallAppDialog";
 import type { ChatThread, DbProfile } from "@/hooks/useRealtimeMessages";
 import type { NavSection } from "./NavIconBar";
 import buzzLogo from "@/assets/buzz-logo.jpeg";
@@ -41,6 +39,15 @@ const readJSON = <T,>(key: string, fallback: T): T => {
   }
 };
 
+// Web Crypto SHA-256 for secure Vault PIN storage
+const hashPin = async (pin: string): Promise<string> => {
+  const enc = new TextEncoder().encode(`buzz:vault:${pin}`);
+  const buf = await crypto.subtle.digest("SHA-256", enc);
+  return Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+};
+
 const ChatSidebar = ({
   threads,
   profiles,
@@ -60,8 +67,8 @@ const ChatSidebar = ({
   const [pinned, setPinned] = useState<string[]>(() => readJSON<string[]>(PINS_KEY, []));
   const [mutedChats, setMutedChats] = useState<string[]>(() => readJSON<string[]>("buzz:muted-chats", []));
   const [longPressTimer, setLongPressTimer] = useState<NodeJS.Timeout | null>(null);
-  const [customFolders, setCustomFolders] = useState<string[]>(() => readJSON<string[]>(FOLDERS_KEY, []));
-  const [assignments, setAssignments] = useState<Record<string, string>>(() => readJSON<Record<string, string>>(FOLDER_ASSIGN_KEY, {}));
+  const [customFolders] = useState<string[]>(() => readJSON<string[]>(FOLDERS_KEY, []));
+  const [assignments] = useState<Record<string, string>>(() => readJSON<Record<string, string>>(FOLDER_ASSIGN_KEY, {}));
   const [lockedChatIds, setLockedChatIds] = useState<string[]>(() => readJSON<string[]>(LOCKED_CHATS_KEY, []));
   const [vaultUnlocked, setVaultUnlocked] = useState(false);
   const [pinDialogOpen, setPinDialogOpen] = useState(false);
@@ -69,9 +76,7 @@ const ChatSidebar = ({
   const [isSettingNewPin, setIsSettingNewPin] = useState(false);
   const [showHidePickerModal, setShowHidePickerModal] = useState(false);
   const [hidePickerSearch, setHidePickerSearch] = useState("");
-  const [newFolderOpen, setNewFolderOpen] = useState(false);
-  const [newFolderName, setNewFolderName] = useState("");
-  const { theme, setTheme } = useTheme();
+  const { theme } = useTheme();
 
   useEffect(() => {
     localStorage.setItem(LOCKED_CHATS_KEY, JSON.stringify(lockedChatIds));
@@ -80,12 +85,6 @@ const ChatSidebar = ({
   useEffect(() => {
     localStorage.setItem(PINS_KEY, JSON.stringify(pinned));
   }, [pinned]);
-  useEffect(() => {
-    localStorage.setItem(FOLDERS_KEY, JSON.stringify(customFolders));
-  }, [customFolders]);
-  useEffect(() => {
-    localStorage.setItem(FOLDER_ASSIGN_KEY, JSON.stringify(assignments));
-  }, [assignments]);
 
   useEffect(() => {
     const up = () => setOnline(true);
@@ -232,14 +231,16 @@ const ChatSidebar = ({
     toast.success(`@${name} unhidden & restored 🔓`);
   };
 
-  const handleVerifyOrSetPin = () => {
+  const handleVerifyOrSetPin = async () => {
     if (enteredPin.length < 4) {
       toast.error("Please enter a 4-digit PIN");
       return;
     }
+    const hashed = await hashPin(enteredPin);
     const savedPin = localStorage.getItem(VAULT_PIN_KEY);
+
     if (!savedPin || isSettingNewPin) {
-      localStorage.setItem(VAULT_PIN_KEY, enteredPin);
+      localStorage.setItem(VAULT_PIN_KEY, hashed);
       toast.success("Secret PIN set successfully! 🔒");
       setIsSettingNewPin(false);
       setPinDialogOpen(false);
@@ -248,7 +249,12 @@ const ChatSidebar = ({
       setShowHidePickerModal(true); // PIN daalne ke baad username choose karne ka popup
       return;
     }
-    if (savedPin === enteredPin) {
+
+    // Support SHA-256 and auto-migrate legacy plain PINs
+    if (savedPin === hashed || savedPin === enteredPin) {
+      if (savedPin === enteredPin) {
+        localStorage.setItem(VAULT_PIN_KEY, hashed); // Auto-migrate to SHA-256
+      }
       setVaultUnlocked(true);
       setPinDialogOpen(false);
       setEnteredPin("");
@@ -265,11 +271,6 @@ const ChatSidebar = ({
   const togglePin = (id: string) => {
     setPinned((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
     toast.success(pinned.includes(id) ? "Chat unpinned" : "Chat pinned");
-  };
-
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
-    toast.success("Logged out");
   };
 
   return (
@@ -511,7 +512,7 @@ const ChatSidebar = ({
       <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
         {filtered.length === 0 && matchingGlobalUsers.length === 0 ? (
           <div className="p-8 text-center">
-                        <p className="text-xs font-bold text-[#5b5b55]">
+            <p className="text-xs font-bold text-[#5b5b55]">
               {vaultUnlocked
                 ? "No locked chats right now. Lock a chat to keep it secret."
                 : cleanSearch
@@ -723,7 +724,7 @@ const ChatSidebar = ({
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
-                 </div>
+                  </div>
                 </div>
               );
             })}
