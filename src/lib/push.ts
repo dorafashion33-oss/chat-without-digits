@@ -29,7 +29,7 @@ export async function enablePush(userId: string): Promise<boolean> {
       return false;
     }
 
-    // 1. Ensure service worker is registered
+        // 1. Ensure service worker is registered safely
     let reg: ServiceWorkerRegistration | undefined;
     try {
       reg = await navigator.serviceWorker.getRegistration();
@@ -37,12 +37,23 @@ export async function enablePush(userId: string): Promise<boolean> {
         reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
       }
     } catch {
-      // Fallback to standalone push-sw.js if sw.js is blocked
-      reg = await navigator.serviceWorker.register("/push-sw.js", { scope: "/" });
+      try {
+        reg = await navigator.serviceWorker.register("/push-sw.js", { scope: "/" });
+      } catch (err) {
+        console.warn("[Push] Service worker registration skipped in current environment:", err);
+        return false;
+      }
     }
 
-    // 2. CRITICAL: Wait until the service worker is active and ready
-    const activeReg = await navigator.serviceWorker.ready;
+    // 2. Wait for active service worker with timeout protection
+    const activeReg = await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000)),
+    ]);
+    if (!activeReg) {
+      console.warn("[Push] ServiceWorker ready timed out, continuing gracefully.");
+      return false;
+    }
 
     // 3. Get existing subscription or create a fresh one
     let sub = await activeReg.pushManager.getSubscription();
