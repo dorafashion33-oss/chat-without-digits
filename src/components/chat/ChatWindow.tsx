@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { type ChatThread, type DbMessage, type DbProfile } from "@/hooks/useRealtimeMessages";
 import MessageReactions from "./MessageReactions";
 import EmojiPicker from "./EmojiPicker";
-import MessageForwardDialog { type ForwardRecipient } from "./MessageForwardDialog";
+import MessageForwardDialog, { type ForwardRecipient } from "./MessageForwardDialog";
 import UserProfileDialog from "./UserProfileDialog";
 import VoiceMessageButton from "./VoiceMessageButton";
 import MessageContent from "./MessageContent";
