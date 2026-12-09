@@ -169,6 +169,19 @@ const GroupChatWindow = ({
     }
   }, [group.id, messages.length]);
 
+    const handleSendDirect = async (content: string) => {
+    try {
+      await supabase.from("group_messages").insert({
+        group_id: group.id,
+        sender_id: currentUserId,
+        text: content,
+      });
+      setTimeout(loadData, 200);
+    } catch {
+      toast.error("Failed to send");
+    }
+  };
+
   // Handle group media upload (Fix: User-scoped storage path to satisfy storage RLS)
   const handleSend = async () => {
     let textToSend = input.trim();
@@ -182,28 +195,6 @@ const GroupChatWindow = ({
         const { error: uploadError } = await supabase.storage.from("chat-media").upload(path, attachedFile);
         if (uploadError) throw uploadError;
         const { data: { publicUrl } } = supabase.storage.from("chat-media").getPublicUrl(path);
-        
-              toast.success("File shared!");
-    } catch {
-      toast.error("Upload failed");
-    } finally {
-      setUploading(false);
-      setAttachedFile(null);
-    }
-  };
-
-  const handleSendDirect = async (content: string) => {
-    try {
-      await supabase.from("group_messages").insert({
-        group_id: group.id,
-        sender_id: currentUserId,
-        text: content,
-      });
-      setTimeout(loadData, 200);
-    } catch {
-      toast.error("Failed to send");
-    }
-  };
 
         const isImg = attachedFile.type.startsWith("image/");
         const isVid = attachedFile.type.startsWith("video/");
