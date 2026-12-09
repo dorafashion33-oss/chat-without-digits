@@ -3,23 +3,13 @@ import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowDownToLine,
   ArrowRight,
-  Check,
-  CheckCheck,
   ChevronDown,
-  Globe,
   Lock,
-  LockKeyhole,
   Menu,
-  MessageCircle,
-  Mic,
-  Phone,
-  QrCode,
   Shield,
-  ShieldCheck,
   Smartphone,
   Sparkles,
   Users,
-  Video,
   X,
   Zap,
 } from "lucide-react";
@@ -140,73 +130,6 @@ const Logo = () => (
       </span>
     </div>
   </a>
-);
-
-/* Tactile Chat Preview Mockup */
-const HeroChatPreview = () => (
-  <motion.div
-    initial={{ opacity: 0, scale: 0.96 }}
-    animate={{ opacity: 1, scale: 1 }}
-    transition={{ duration: 0.4 }}
-    className="bz-card max-w-md mx-auto overflow-hidden p-0 shadow-[0_8px_0_0_#0a0a0a] bg-white text-left"
-  >
-    <div className="flex items-center justify-between border-b-2 border-[#0a0a0a] bg-[#FFF6B8] px-4 py-3">
-      <div className="flex items-center gap-2.5">
-        <div className="grid h-8 w-8 place-items-center rounded-lg border-2 border-[#0a0a0a] bg-purple-600 text-xs font-black text-white shadow-[0_2px_0_0_#0a0a0a]">
-          PS
-        </div>
-        <div>
-          <div className="flex items-center gap-1.5">
-            <p className="text-xs font-black text-[#0a0a0a]">Priya Sharma</p>
-            <span className="text-[10px]">🇮🇳</span>
-          </div>
-          <span className="text-[10px] font-mono font-bold text-emerald-800 flex items-center gap-1">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse" /> ONLINE
-          </span>
-        </div>
-      </div>
-      <div className="flex items-center gap-1.5">
-        <span className="grid h-7 w-7 place-items-center rounded-lg border-2 border-[#0a0a0a] bg-white shadow-[0_2px_0_0_#0a0a0a]">
-          <Phone className="h-3.5 w-3.5" />
-        </span>
-        <span className="grid h-7 w-7 place-items-center rounded-lg border-2 border-[#0a0a0a] bg-white shadow-[0_2px_0_0_#0a0a0a]">
-          <Video className="h-3.5 w-3.5" />
-        </span>
-      </div>
-    </div>
-
-    <div className="space-y-3 bz-grid-paper p-4 text-xs font-medium">
-      <div className="w-fit max-w-[80%] rounded-xl border-2 border-[#0a0a0a] bg-white p-2.5 shadow-[0_2px_0_0_#0a0a0a]">
-        Rahul! Don't share your mobile number in that group, use Buzz handle instead 🛡️
-      </div>
-      <div className="ml-auto w-fit max-w-[80%] rounded-xl border-2 border-[#0a0a0a] bg-[#FCE314] p-2.5 text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a]">
-        Yes, shared my <span className="font-bold">@rahul_v</span> link. Bank and UPI are completely safe now! 🇮🇳
-        <div className="mt-1 flex justify-end font-mono text-[9px] font-bold">
-          11:24 <CheckCheck className="ml-1 inline h-3 w-3 text-blue-800" />
-        </div>
-      </div>
-      <div className="w-fit max-w-[80%] rounded-xl border-2 border-[#0a0a0a] bg-[#E2ECFF] p-2.5 shadow-[0_2px_0_0_#0a0a0a] flex items-center gap-2">
-        <span>🎤</span>
-        <div>
-          <span className="font-bold">Ghost Voice Confession</span>
-          <span className="ml-1 text-[10px] text-purple-900 bg-white/80 px-1 py-0.2 rounded border border-[#0a0a0a]/20">
-            Chipmunk Filter
-          </span>
-        </div>
-        <div className="flex items-center gap-0.5 ml-1">
-          <span className="h-3 w-0.5 bg-[#0a0a0a] animate-bounce" />
-          <span className="h-4 w-0.5 bg-[#0a0a0a] animate-bounce [animation-delay:0.15s]" />
-          <span className="h-2 w-0.5 bg-[#0a0a0a] animate-bounce [animation-delay:0.3s]" />
-        </div>
-      </div>
-    </div>
-
-    <div className="flex items-center gap-2 border-t-2 border-[#0a0a0a] bg-[#fffbec] p-3 text-xs text-[#0a0a0a]/60">
-      <MessageCircle className="h-4 w-4" />
-      <span className="flex-1 font-semibold">Message @priya_sharma...</span>
-      <Mic className="h-4 w-4 text-[#0a0a0a]" />
-    </div>
-  </motion.div>
 );
 
 /* Tactile FAQ Accordion */
@@ -364,7 +287,7 @@ export default function BuzzLanding({ page = "/" }: { page?: string }) {
             {/* Sarvam Marquee Moving Ribbon */}
             <MarqueeRibbon />
 
-            {/* HERO SECTION: SARVAM KINETIC TEXT + BUZZMESSAGING.AI PAPER */}
+            {/* HERO SECTION: SARVAM KINETIC TEXT + CLEAN AESTHETIC SHOWCASE */}
             <section className="relative border-b-2 border-[#0a0a0a] px-4 sm:px-6 py-14 sm:py-20 md:py-24 text-center overflow-hidden">
               <div className="mx-auto max-w-4xl">
                 <motion.div
@@ -429,9 +352,52 @@ export default function BuzzLanding({ page = "/" }: { page?: string }) {
                 </motion.div>
               </div>
 
-              {/* Chat Mockup Under Hero */}
-              <div className="mt-12 max-w-lg mx-auto">
-                <HeroChatPreview />
+              {/* Clean Arattai-Style 3 Feature Showcase Cards Under Hero (Zero Fake Chat) */}
+              <div className="mt-12 max-w-3xl mx-auto grid grid-cols-1 sm:grid-cols-3 gap-4 text-left">
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.4, delay: 0.2 }}
+                  className="bz-card p-5 bg-white shadow-[0_5px_0_0_#0a0a0a]"
+                >
+                  <div className="h-10 w-10 grid place-items-center rounded-xl border-2 border-[#0a0a0a] bg-[#FFF6B8] text-lg font-black mb-3 shadow-[0_2px_0_0_#0a0a0a]">
+                    🛡️
+                  </div>
+                  <h3 className="text-sm font-black text-[#0a0a0a]">Zero-Phone Identity</h3>
+                  <p className="mt-1.5 text-xs text-[#5b5b55] leading-relaxed">
+                    Chat freely with <span className="font-bold text-[#0a0a0a]">@username</span>. Your phone number, bank, and UPI stay 100% hidden.
+                  </p>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.4, delay: 0.3 }}
+                  className="bz-card p-5 bg-[#FFF6B8] shadow-[0_5px_0_0_#0a0a0a]"
+                >
+                  <div className="h-10 w-10 grid place-items-center rounded-xl border-2 border-[#0a0a0a] bg-white text-lg font-black mb-3 shadow-[0_2px_0_0_#0a0a0a]">
+                    🔒
+                  </div>
+                  <h3 className="text-sm font-black text-[#0a0a0a]">Encrypted Chat Vault</h3>
+                  <p className="mt-1.5 text-xs text-[#0a0a0a]/80 leading-relaxed font-medium">
+                    Hide sensitive chats behind a secret PIN vault. End-to-end encrypted conversations with 24h vanishing moments.
+                  </p>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.4, delay: 0.4 }}
+                  className="bz-card p-5 bg-[#E2ECFF] shadow-[0_5px_0_0_#0a0a0a]"
+                >
+                  <div className="h-10 w-10 grid place-items-center rounded-xl border-2 border-[#0a0a0a] bg-white text-lg font-black mb-3 shadow-[0_2px_0_0_#0a0a0a]">
+                    ⚡
+                  </div>
+                  <h3 className="text-sm font-black text-[#0a0a0a]">Instant QR Sync</h3>
+                  <p className="mt-1.5 text-xs text-[#0a0a0a]/80 leading-relaxed font-medium">
+                    Log in instantly on laptop or desktop via encrypted QR pairing without keeping your phone turned on.
+                  </p>
+                </motion.div>
               </div>
             </section>
 
