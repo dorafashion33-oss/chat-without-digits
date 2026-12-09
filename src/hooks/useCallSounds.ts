@@ -147,7 +147,6 @@ export function useCallSounds() {
   const oscsRef = useRef<OscillatorNode[]>([]);
 
   const stopSound = useCallback(() => {
-    // 1. Stop MP3 Studio Ringtone
     if (ringtoneAudioRef.current) {
       try {
         ringtoneAudioRef.current.pause();
@@ -156,13 +155,12 @@ export function useCallSounds() {
       ringtoneAudioRef.current = null;
     }
 
-    // 2. Stop WebAudio Oscillators (Dial tone etc.)
     oscsRef.current.forEach((o) => {
       try { o.stop(); } catch {}
     });
     oscsRef.current = [];
 
-    if (ctxRef.current) {
+    if (ctxRef.current && ctxRef.current.state !== "closed") {
       ctxRef.current.close().catch(() => {});
       ctxRef.current = null;
     }
