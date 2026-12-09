@@ -1,10 +1,9 @@
 import { compressImage } from "@/lib/imageCompress";
 import { useState, useRef, useEffect, useMemo } from "react";
-import { Phone, Video, Send, ArrowLeft, Smile, Trash2, Reply, X, Paperclip, Check, CheckCheck, MoreVertical, Eraser, VolumeX, Volume2, ShieldAlert, Heart, Zap } from "lucide-react";
+import { Phone, Video, Send, ArrowLeft, Trash2, Reply, X, Paperclip, Check, CheckCheck, MoreVertical, Eraser, ShieldAlert, Zap } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { type ChatThread, type DbMessage, type DbProfile } from "@/hooks/useRealtimeMessages";
-import MessageReactions from "./MessageReactions";
 import EmojiPicker from "./EmojiPicker";
 import MessageForwardDialog, { type ForwardRecipient } from "./MessageForwardDialog";
 import UserProfileDialog from "./UserProfileDialog";
@@ -45,7 +44,6 @@ const ChatWindow = ({
   onDeleteChat,
 }: ChatWindowProps) => {
   const [input, setInput] = useState("");
-  const [showEmoji, setShowEmoji] = useState(false);
   const [editingMessage, setEditingMessage] = useState<DbMessage | null>(null);
   const [editText, setEditText] = useState("");
   const [replyTo, setReplyTo] = useState<DbMessage | null>(null);
@@ -55,7 +53,7 @@ const ChatWindow = ({
   const [uploading, setUploading] = useState(false);
   const [attachedFile, setAttachedFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
-    const { theme } = useChatTheme();
+  const { theme } = useChatTheme();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -72,7 +70,7 @@ const ChatWindow = ({
     return Boolean((ram && ram <= 2) || (cores && cores <= 4));
   });
 
-  // ⚡ DOM Windowing Shield: 2GB RAM phones par sirf latest 35 messages render honge
+  // ⚡ DOM Windowing Shield: Low RAM phones par latest 35 messages render honge
   const [visibleCount, setVisibleCount] = useState<number>(35);
 
   const visibleMessages = useMemo(() => {
@@ -90,7 +88,6 @@ const ChatWindow = ({
   };
 
   const isLocked = useMemo(() => {
-
     try {
       const list = JSON.parse(localStorage.getItem("buzz:locked-chats") || "[]");
       return Array.isArray(list) && list.includes(thread.id);
@@ -119,7 +116,7 @@ const ChatWindow = ({
     }
   }, [thread.id, thread.profile, profiles]);
 
-   useEffect(() => {
+  useEffect(() => {
     const isNew = prevThreadIdRef.current !== thread.id;
     prevThreadIdRef.current = thread.id;
     const scrollToBottom = (smooth = true) => {
@@ -153,7 +150,6 @@ const ChatWindow = ({
     if (attachedFile) {
       setUploading(true);
       try {
-                // 10MB photo ko 50KB WebP mein compress karna
         const fileToUpload = attachedFile.type.startsWith("image/")
           ? await compressImage(attachedFile)
           : attachedFile;
@@ -184,7 +180,7 @@ const ChatWindow = ({
     }
 
     if ("vibrate" in navigator) navigator.vibrate(25);
-onSendMessage(thread.id, textToSend);
+    onSendMessage(thread.id, textToSend);
     setInput("");
     setReplyTo(null);
   };
@@ -217,14 +213,13 @@ onSendMessage(thread.id, textToSend);
     setShowProfile(true);
   };
 
-  // Filter profiles for forward: only contacts with whom user has active thread
   const chattedProfiles = useMemo(() => {
     return profiles.filter(
       (p) => p.user_id !== currentUserId && (p.user_id === thread.id || thread.messages.length > 0)
     );
   }, [profiles, currentUserId, thread.id, thread.messages.length]);
 
-   return (
+  return (
     <div className="flex h-full flex-col bg-white">
       {/* 🇮🇳 Tiranga Chat Header Ribbon */}
       <div className="h-1 w-full bg-gradient-to-r from-[#FF9933] via-white to-[#138808] flex-shrink-0 animate-pulse" />
@@ -274,7 +269,7 @@ onSendMessage(thread.id, textToSend);
               ) : null}
             </div>
 
-                        <div>
+            <div>
               <div className="flex items-center gap-1.5">
                 <h2 className="text-sm font-black text-[#0a0a0a] leading-tight group-hover:underline">@{displayName}</h2>
                 {isLocked && (
@@ -284,7 +279,6 @@ onSendMessage(thread.id, textToSend);
                 )}
               </div>
               {(() => {
-            
                 const isFresh = thread.profile?.last_seen
                   ? Date.now() - new Date(thread.profile.last_seen).getTime() < 90000
                   : false;
@@ -305,7 +299,7 @@ onSendMessage(thread.id, textToSend);
           </button>
         </div>
 
-                <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2">
           {onStartCall && (
             <>
               <button
@@ -336,7 +330,7 @@ onSendMessage(thread.id, textToSend);
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52 rounded-xl border-2 border-[#0a0a0a] bg-white p-1.5 shadow-[0_4px_0_0_#0a0a0a]">
-                            <DropdownMenuItem
+              <DropdownMenuItem
                 onClick={handleOpenProfile}
                 className="cursor-pointer gap-2 rounded-lg text-xs font-bold text-[#0a0a0a] hover:bg-[#FFF6B8]"
               >
@@ -375,7 +369,6 @@ onSendMessage(thread.id, textToSend);
 
               <DropdownMenuItem
                 onClick={() => {
-
                   if (confirm(`Clear all messages with @${displayName}?`)) {
                     onClearChat?.(thread.id);
                     toast.success("Chat cleared");
@@ -430,113 +423,112 @@ onSendMessage(thread.id, textToSend);
           ref={messagesContainerRef}
           className="chat-messages-shell absolute inset-0 z-10 h-full w-full overflow-y-auto px-4 py-4 space-y-3"
         >
-        <div className="flex justify-center mb-2">
-          <span className="inline-block rounded-full border-2 border-[#0a0a0a] bg-[#FFF6B8] px-3 py-1 font-mono text-[10px] font-black text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a]">
-            🔒 END-TO-END ENCRYPTED CONVERSATION
-          </span>
-        </div>
-
-        {/* ⚡ DOM Windowing Button: Load Older Messages */}
-        {ultraSmooth && thread.messages.length > visibleCount && (
-          <div className="flex justify-center my-2">
-            <button
-              type="button"
-              onClick={() => setVisibleCount((prev) => prev + 35)}
-              className="flex items-center gap-1.5 rounded-full border-2 border-[#0a0a0a] bg-[#FFF6B8] px-3 py-1 font-mono text-[10px] font-black text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a] hover:bg-[#FCE314] active:scale-95 transition-all"
-            >
-              <Zap className="h-3 w-3 text-amber-600 fill-amber-600" />
-              Load older messages ({thread.messages.length - visibleCount} more)
-            </button>
+          <div className="flex justify-center mb-2">
+            <span className="inline-block rounded-full border-2 border-[#0a0a0a] bg-[#FFF6B8] px-3 py-1 font-mono text-[10px] font-black text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a]">
+              🔒 END-TO-END ENCRYPTED CONVERSATION
+            </span>
           </div>
-        )}
 
-        {/* ⚡ visibleMessages se DOM overload khatam */}
-        {visibleMessages.map((msg) => {
-          const isOwn = msg.sender_id === currentUserId;
-          return (
-            <div key={msg.id} className={`relative flex flex-col ${isOwn ? "items-end" : "items-start"} group/msg overflow-visible`}>
-              {/* Swipe-to-reply container: Low RAM phones par drag listeners bypass */}
-              <motion.div
-                drag={ultraSmooth ? false : "x"}
-                dragConstraints={{ left: 0, right: 0 }}
-                dragElastic={{ left: 0.05, right: 0.45 }}
-                onDragEnd={(_, info) => {
-                  if (info.offset.x > 50) {
-                    if ("vibrate" in navigator) navigator.vibrate(35);
-                    setReplyTo(msg);
-                  }
-                }}
-                onDoubleClick={() => {
-                  if ("vibrate" in navigator) navigator.vibrate([20, 30]);
-                  toast("❤️ Liked message", { duration: 1500 });
-                }}
-                className={`relative max-w-[82%] cursor-pointer select-none rounded-2xl border-2 border-[#0a0a0a] px-3.5 py-2.5 text-xs font-medium shadow-[0_3px_0_0_#0a0a0a] transition-shadow active:shadow-[0_1px_0_0_#0a0a0a] ${
-                  isOwn
-                    ? "bg-[#FFF6B8] text-[#0a0a0a]"
-                    : isPhotoTheme(theme)
-                    ? ultraSmooth
-                      ? "bg-white text-[#0a0a0a]"
-                      : "bg-white/95 backdrop-blur-md text-[#0a0a0a]"
-                    : "bg-white text-[#0a0a0a]"
-                }`}
+          {/* ⚡ DOM Windowing Button: Load Older Messages */}
+          {ultraSmooth && thread.messages.length > visibleCount && (
+            <div className="flex justify-center my-2">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((prev) => prev + 35)}
+                className="flex items-center gap-1.5 rounded-full border-2 border-[#0a0a0a] bg-[#FFF6B8] px-3 py-1 font-mono text-[10px] font-black text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a] hover:bg-[#FCE314] active:scale-95 transition-all"
               >
+                <Zap className="h-3 w-3 text-amber-600 fill-amber-600" />
+                Load older messages ({thread.messages.length - visibleCount} more)
+              </button>
+            </div>
+          )}
 
-                <MessageContent text={msg.text} isOwn={isOwn} />
+          {/* ⚡ visibleMessages se DOM overload khatam */}
+          {visibleMessages.map((msg) => {
+            const isOwn = msg.sender_id === currentUserId;
+            return (
+              <div key={msg.id} className={`relative flex flex-col ${isOwn ? "items-end" : "items-start"} group/msg overflow-visible`}>
+                {/* Swipe-to-reply container: Low RAM phones par drag listeners bypass */}
+                <motion.div
+                  drag={ultraSmooth ? false : "x"}
+                  dragConstraints={{ left: 0, right: 0 }}
+                  dragElastic={{ left: 0.05, right: 0.45 }}
+                  onDragEnd={(_, info) => {
+                    if (info.offset.x > 50) {
+                      if ("vibrate" in navigator) navigator.vibrate(35);
+                      setReplyTo(msg);
+                    }
+                  }}
+                  onDoubleClick={() => {
+                    if ("vibrate" in navigator) navigator.vibrate([20, 30]);
+                    toast("❤️ Liked message", { duration: 1500 });
+                  }}
+                  className={`relative max-w-[82%] cursor-pointer select-none rounded-2xl border-2 border-[#0a0a0a] px-3.5 py-2.5 text-xs font-medium shadow-[0_3px_0_0_#0a0a0a] transition-shadow active:shadow-[0_1px_0_0_#0a0a0a] ${
+                    isOwn
+                      ? "bg-[#FFF6B8] text-[#0a0a0a]"
+                      : isPhotoTheme(theme)
+                      ? ultraSmooth
+                        ? "bg-white text-[#0a0a0a]"
+                        : "bg-white/95 backdrop-blur-md text-[#0a0a0a]"
+                      : "bg-white text-[#0a0a0a]"
+                  }`}
+                >
+                  <MessageContent text={msg.text} isOwn={isOwn} />
 
-                <div className="mt-1 flex items-center justify-end gap-1.5 text-[9px] font-mono font-bold text-[#5b5b55]">
-                  <span>{new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
-                  {isOwn && (
-                    <span>
-                      {msg.read_at ? (
-                        <CheckCheck className="inline h-3 w-3 stroke-[3] text-blue-600" />
-                      ) : (
-                        <Check className="inline h-3 w-3 stroke-[3]" />
-                      )}
-                    </span>
+                  <div className="mt-1 flex items-center justify-end gap-1.5 text-[9px] font-mono font-bold text-[#5b5b55]">
+                    <span>{new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                    {isOwn && (
+                      <span>
+                        {msg.read_at ? (
+                          <CheckCheck className="inline h-3 w-3 stroke-[3] text-blue-600" />
+                        ) : (
+                          <Check className="inline h-3 w-3 stroke-[3]" />
+                        )}
+                      </span>
+                    )}
+                  </div>
+                </motion.div>
+
+                {/* Action Buttons */}
+                <div className="opacity-0 group-hover/msg:opacity-100 flex items-center gap-1 mt-1 transition-opacity">
+                  <button
+                    onClick={() => {
+                      if ("vibrate" in navigator) navigator.vibrate(20);
+                      setReplyTo(msg);
+                    }}
+                    className="rounded border border-[#0a0a0a] bg-white p-1 shadow-[0_1px_0_0_#0a0a0a] hover:bg-[#FFF6B8]"
+                    title="Reply (Swipe right also works!)"
+                  >
+                    <Reply className="h-3 w-3" />
+                  </button>
+                  <button
+                    onClick={() => setForwardMessage(msg)}
+                    className="rounded border border-[#0a0a0a] bg-white p-1 shadow-[0_1px_0_0_#0a0a0a] hover:bg-[#FFF6B8]"
+                    title="Forward"
+                  >
+                    <Paperclip className="h-3 w-3" />
+                  </button>
+                  {isOwn && onDeleteMessage && (
+                    <button
+                      onClick={() => onDeleteMessage(msg.id)}
+                      className="rounded border border-[#0a0a0a] bg-white p-1 text-red-600 shadow-[0_1px_0_0_#0a0a0a] hover:bg-red-50"
+                      title="Delete"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
                   )}
                 </div>
-              </motion.div>
-
-              {/* Action Buttons */}
-              <div className="opacity-0 group-hover/msg:opacity-100 flex items-center gap-1 mt-1 transition-opacity">
-                <button
-                  onClick={() => {
-                    if ("vibrate" in navigator) navigator.vibrate(20);
-                    setReplyTo(msg);
-                  }}
-                  className="rounded border border-[#0a0a0a] bg-white p-1 shadow-[0_1px_0_0_#0a0a0a] hover:bg-[#FFF6B8]"
-                  title="Reply (Swipe right also works!)"
-                >
-                  <Reply className="h-3 w-3" />
-                </button>
-                <button
-                  onClick={() => setForwardMessage(msg)}
-                  className="rounded border border-[#0a0a0a] bg-white p-1 shadow-[0_1px_0_0_#0a0a0a] hover:bg-[#FFF6B8]"
-                  title="Forward"
-                >
-                  <Paperclip className="h-3 w-3" />
-                </button>
-                {isOwn && onDeleteMessage && (
-                  <button
-                    onClick={() => onDeleteMessage(msg.id)}
-                    className="rounded border border-[#0a0a0a] bg-white p-1 text-red-600 shadow-[0_1px_0_0_#0a0a0a] hover:bg-red-50"
-                    title="Delete"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
-                )}
               </div>
+            );
+          })}
+
+          {isOtherTyping && (
+            <div className="flex items-center gap-2 text-xs font-bold text-[#5b5b55] italic bg-white/80 border border-[#0a0a0a] px-3 py-1 rounded-full w-fit">
+              <span>typing...</span>
             </div>
-          );
-        })}
+          )}
 
-        {isOtherTyping && (
-          <div className="flex items-center gap-2 text-xs font-bold text-[#5b5b55] italic bg-white/80 border border-[#0a0a0a] px-3 py-1 rounded-full w-fit">
-            <span>typing...</span>
-          </div>
-        )}
-
-        <div ref={messagesEndRef} />
+          <div ref={messagesEndRef} />
         </div>
       </div>
 
@@ -566,7 +558,7 @@ onSendMessage(thread.id, textToSend);
           </div>
         )}
 
-                <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2">
           <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileSelect} />
           <button
             type="button"
