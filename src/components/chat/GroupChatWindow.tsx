@@ -115,13 +115,16 @@ const GroupChatWindow = ({
   const prevGroupIdRef = useRef<string>(group.id);
 
   // Save settings permanently
-  const updateGroupSettings = (newDisappearing?: string, newPerms?: typeof permissions) => {
+    const updateGroupSettings = (newDisappearing?: string, newPerms?: typeof permissions) => {
     try {
       const mode = newDisappearing ?? disappearingMode;
       const perms = newPerms ?? permissions;
-      localStorage.setItem(
-        `buzz:group-settings:${group.id}`,
-        JSON.stringify({ disappearingMode: mode, permissions: perms })
+      const payload = JSON.stringify({ disappearingMode: mode, permissions: perms });
+      localStorage.setItem(`buzz:group-settings:${group.id}`, payload);
+      window.dispatchEvent(
+        new CustomEvent("buzz:group-settings-changed", {
+          detail: { groupId: group.id, disappearingMode: mode, permissions: perms },
+        })
       );
     } catch {}
   };
