@@ -136,18 +136,29 @@ const AuthPage = ({ onAuth, embedded = false }: AuthPageProps) => {
     setError("");
 
     try {
-      if (isLogin) {
+     if (isLogin) {
+        // 1. Try new internal email first (created via /claim)
         let { error: loginErr } = await supabase.auth.signInWithPassword({
-          email: toEmail(raw),
+          email: `${normalizeUsername(raw)}@buzz.internal`,
           password,
         });
 
+        // 2. Fallback to @buzzofficial.app
         if (loginErr && !isEmail(raw)) {
-          const fallback = await supabase.auth.signInWithPassword({
+          const fb1 = await supabase.auth.signInWithPassword({
+            email: `${normalizeUsername(raw)}@buzzofficial.app`,
+            password,
+          });
+          if (!fb1.error) loginErr = null;
+        }
+
+        // 3. Fallback to legacy @buzz.local
+        if (loginErr && !isEmail(raw)) {
+          const fb2 = await supabase.auth.signInWithPassword({
             email: `${normalizeUsername(raw)}@buzz.local`,
             password,
           });
-          if (!fallback.error) loginErr = null;
+          if (!fb2.error) loginErr = null;
         }
 
         if (loginErr) throw loginErr;
