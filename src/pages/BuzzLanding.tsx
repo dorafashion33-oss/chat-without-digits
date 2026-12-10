@@ -151,10 +151,11 @@ const FaqCard = ({ q, a }: { q: string; a: string }) => {
 };
 
 export default function BuzzLanding({ page = "/" }: { page?: string }) {
-  const navigate = useNavigate();
+ const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
-  const openAuth = () => navigate("/claim");
-
+  const openLogin = () => navigate("/auth");
+  const openClaim = () => navigate("/claim");
+  
   // Sarvam-style kinetic auto-rotating keywords
   const rotatingWords = [
     "phone numbers",
@@ -180,7 +181,7 @@ export default function BuzzLanding({ page = "/" }: { page?: string }) {
       <header className="sticky top-0 z-50 border-b-2 border-[#0a0a0a] bg-[#fffbec]/95 backdrop-blur">
         {/* 🇮🇳 Tiranga Top Animated Ribbon across all public pages */}
         <div className="h-1.5 w-full bg-gradient-to-r from-[#FF9933] via-white to-[#138808] animate-pulse" />
-        <LaunchCountdownBar onClaim={openAuth} />
+        <LaunchCountdownBar onClaim={openClaim} />
         <div className="mx-auto flex h-[68px] sm:h-[72px] max-w-[1160px] items-center justify-between px-4 sm:px-6">
           <Logo />
 
@@ -211,11 +212,12 @@ export default function BuzzLanding({ page = "/" }: { page?: string }) {
 
           <div className="flex items-center gap-2 sm:gap-3">
             <button
-              onClick={openAuth}
+              onClick={openLogin}
               className="bz-btn bz-btn-white hidden px-4 py-2 text-xs sm:inline-flex"
             >
               Log In
             </button>
+            
             <InstallAppDialog
               trigger={
                 <button className="bz-btn bz-btn-yellow px-4 sm:px-5 py-2 text-xs sm:text-sm">
@@ -268,9 +270,12 @@ export default function BuzzLanding({ page = "/" }: { page?: string }) {
                 <Link to="/download" onClick={() => setMenuOpen(false)} className="font-bold py-1.5 border-b border-[#0a0a0a]/10">
                   Download & Install
                 </Link>
-                <div className="pt-3 flex gap-2">
-                  <button onClick={openAuth} className="bz-btn bz-btn-white flex-1 py-2.5 text-xs font-black">
-                    Log In / Sign Up
+                                <div className="pt-3 flex gap-2">
+                  <button onClick={() => { setMenuOpen(false); openLogin(); }} className="bz-btn bz-btn-white flex-1 py-2.5 text-xs font-black">
+                    Log In
+                  </button>
+                  <button onClick={() => { setMenuOpen(false); openClaim(); }} className="bz-btn bz-btn-yellow flex-1 py-2.5 text-xs font-black">
+                    Claim Handle
                   </button>
                 </div>
               </nav>
@@ -336,9 +341,10 @@ export default function BuzzLanding({ page = "/" }: { page?: string }) {
                   transition={{ duration: 0.5, delay: 0.3 }}
                   className="mt-8 flex flex-wrap items-center justify-center gap-3"
                 >
-                  <button onClick={openAuth} className="bz-btn bz-btn-yellow px-6 sm:px-8 py-3.5 text-sm sm:text-base font-black">
-                    Claim Username (@handle) <ArrowRight className="h-4 w-4 ml-1 inline" />
-                  </button>
+                          <button onClick={openClaim} className="bz-btn bz-btn-yellow px-6 sm:px-8 py-3.5 text-sm sm:text-base font-black">
+          Claim Username (@handle) <ArrowRight className="h-4 w-4 ml-1 inline" />
+        </button>
+
                   <InstallAppDialog
                     trigger={
                       <button className="bz-btn bz-btn-white px-5 sm:px-6 py-3.5 text-sm sm:text-base font-bold">
@@ -651,9 +657,10 @@ export default function BuzzLanding({ page = "/" }: { page?: string }) {
                   Claim your rare @handle today before official public launch on 25th March 2027!
                 </p>
                 <div className="mt-8 flex flex-wrap justify-center gap-3">
-                  <button onClick={openAuth} className="bz-btn bz-btn-white px-7 py-3.5 text-sm font-black shadow-[0_4px_0_0_#0a0a0a]">
-                    Claim Username Free <ArrowRight className="h-4 w-4 ml-1 inline" />
-                  </button>
+                          <button onClick={openClaim} className="bz-btn bz-btn-white px-7 py-3.5 text-sm font-black shadow-[0_4px_0_0_#0a0a0a]">
+          Claim Username Free <ArrowRight className="h-4 w-4 ml-1 inline" />
+        </button>
+
                   <InstallAppDialog
                     trigger={
                       <button className="bz-btn bz-btn-ink px-6 py-3.5 text-sm font-bold shadow-[0_4px_0_0_#0a0a0a]">
