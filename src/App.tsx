@@ -9,6 +9,7 @@ import NotFound from "./pages/NotFound";
 import GuestChat from "./pages/GuestChat";
 import GuestInbox from "./pages/GuestInbox";
 import AuthPage from "./pages/AuthPage";
+import ClaimUsername from "./pages/ClaimUsername";
 import MotionFX from "./components/MotionFX";
 import AppLockDialog from "./components/chat/AppLockDialog";
 
@@ -38,6 +39,9 @@ const App = () => (
             <Route path="/buzz-web" element={<Index />} />
             <Route path="/download" element={<Index />} />
             <Route path="/contact" element={<Index />} />
+
+            {/* Dedicated Username Claim Route */}
+            <Route path="/claim" element={<ClaimUsername />} />
 
             {/* Direct App & Guest Routes */}
             <Route path="/c/:username" element={<GuestChat />} />
