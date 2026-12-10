@@ -153,7 +153,7 @@ const FaqCard = ({ q, a }: { q: string; a: string }) => {
 export default function BuzzLanding({ page = "/" }: { page?: string }) {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
-  const openAuth = () => navigate("/auth");
+  const openAuth = () => navigate("/claim");
 
   // Sarvam-style kinetic auto-rotating keywords
   const rotatingWords = [
