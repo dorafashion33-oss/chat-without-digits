@@ -19,12 +19,7 @@ const AuthPage = ({ onAuth, embedded = false }: AuthPageProps) => {
   const startSignup = !embedded && (params.get("mode") === "signup" || !!initialUsername);
 
   const [isLogin, setIsLogin] = useState(!startSignup);
-    const [authMethod, setAuthMethod] = useState<"password" | "qr">(() => {
-    if (typeof window !== "undefined" && window.innerWidth >= 768 && !params.get("mode")) {
-      return "qr";
-    }
-    return "password";
-  });
+  const [authMethod, setAuthMethod] = useState<"password" | "qr">("password");
   const [username, setUsername] = useState(initialUsername);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -447,19 +442,14 @@ const AuthPage = ({ onAuth, embedded = false }: AuthPageProps) => {
             </button>
           </div>
 
-          <p className="mt-5 text-center text-xs font-bold text-[#5b5b55]">
-            {isLogin ? "Don't have a Buzz handle?" : "Already have an account?"}{" "}
-            <button
-              onClick={() => {
-                setIsLogin(!isLogin);
-                setError("");
-                setPassword("");
-                setAuthMethod("password");
-              }}
+           <p className="mt-5 text-center text-xs font-bold text-[#5b5b55]">
+            Don't have a Buzz handle?{" "}
+            <a
+              href="/claim"
               className="text-[#0a0a0a] underline underline-offset-4 hover:text-black font-extrabold"
             >
-              {isLogin ? "Claim @username" : "Sign In"}
-            </button>
+              Claim @username
+            </a>
           </p>
         </div>
       )}
