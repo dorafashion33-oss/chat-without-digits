@@ -442,11 +442,11 @@ const AuthPage = ({ onAuth, embedded = false }: AuthPageProps) => {
             </button>
           </div>
 
-           <p className="mt-5 text-center text-xs font-bold text-[#5b5b55]">
+                     <p className="mt-5 text-center text-xs font-bold text-[#5b5b55]">
             Don't have a Buzz handle?{" "}
             <a
               href="/claim"
-              className="text-[#0a0a0a] underline underline-offset-4 hover:text-black font-extrabold"
+              className="text-[#0a0a0a] underline underline-offset-4 hover:text-black font-extrabold cursor-pointer"
             >
               Claim @username
             </a>
