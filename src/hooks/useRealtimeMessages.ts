@@ -222,20 +222,28 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
       .subscribe();
 
     // Typing indicator channel
+    const typingTimers = new Map<string, NodeJS.Timeout>();
     const typingChannel = supabase
       .channel("typing-indicators")
       .on("broadcast", { event: "typing" }, (payload) => {
-        const senderId = payload.payload?.user_id;
-        if (senderId && senderId !== currentUserId) {
+        const { senderId, receiverId } = payload.payload || {};
+        if (receiverId === currentUserId && senderId) {
           setTypingUsers((prev) => new Set(prev).add(senderId));
-          // Auto-remove after 3 seconds
-          setTimeout(() => {
+
+          // Purana timer cancel karein taaki active typing ke beech gayab na ho
+          const existing = typingTimers.get(senderId);
+          if (existing) clearTimeout(existing);
+
+          const timeout = setTimeout(() => {
             setTypingUsers((prev) => {
               const next = new Set(prev);
               next.delete(senderId);
               return next;
             });
-          }, 3000);
+            typingTimers.delete(senderId);
+          }, 2500);
+
+          typingTimers.set(senderId, timeout);
         }
       })
       .subscribe();
