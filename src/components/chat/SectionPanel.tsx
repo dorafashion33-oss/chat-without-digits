@@ -348,10 +348,22 @@ const MomentsPanel = ({
           </DialogHeader>
 
           <div className="space-y-3 pt-2 min-w-0 w-full overflow-hidden">
-            {/* Image Preview Box */}
+            {/* Media Preview Box (Video + Photo Support) */}
             {mediaPreviewUrl ? (
               <div className="relative rounded-2xl overflow-hidden border-2 border-[#0a0a0a] bg-black max-h-56 w-full flex items-center justify-center">
-                <img src={mediaPreviewUrl} alt="Preview" className="w-full h-full max-h-56 object-contain" />
+                {mediaFile?.type.startsWith("video/") || /\.(mp4|webm|mov|m4v)$/i.test(mediaFile?.name || "") ? (
+                  <video
+                    src={mediaPreviewUrl}
+                    controls
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    className="w-full h-full max-h-56 object-contain"
+                  />
+                ) : (
+                  <img src={mediaPreviewUrl} alt="Preview" className="w-full h-full max-h-56 object-contain" />
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -359,7 +371,7 @@ const MomentsPanel = ({
                     setMediaFile(null);
                     setMediaPreviewUrl(null);
                   }}
-                  className="absolute top-2 right-2 bg-[#0a0a0a]/80 text-white p-1.5 rounded-full hover:bg-red-600 transition"
+                  className="absolute top-2 right-2 z-10 bg-[#0a0a0a]/80 text-white p-1.5 rounded-full hover:bg-red-600 transition shadow-md"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -649,11 +661,29 @@ const MomentsPanel = ({
             ) : (
               <div className="p-4 bz-grid-paper space-y-3">
                 {viewingMoment.image_url ? (
-                  <img
-                    src={viewingMoment.image_url}
-                    alt="Moment"
-                    className="w-full max-h-[380px] rounded-2xl object-cover border-2 border-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a]"
-                  />
+                  (() => {
+                    const isVideo =
+                      viewingMoment.image_url.startsWith("[video]") ||
+                      viewingMoment.image_url.endsWith("[/video]") ||
+                      /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(viewingMoment.image_url);
+                    const cleanUrl = viewingMoment.image_url.replace(/\[video\]|\[\/video\]/g, "");
+
+                    return isVideo ? (
+                      <video
+                        src={cleanUrl}
+                        controls
+                        autoPlay
+                        playsInline
+                        className="w-full max-h-[380px] rounded-2xl object-contain bg-black border-2 border-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a]"
+                      />
+                    ) : (
+                      <img
+                        src={cleanUrl}
+                        alt="Moment"
+                        className="w-full max-h-[380px] rounded-2xl object-cover border-2 border-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a]"
+                      />
+                    );
+                  })()
                 ) : (
                   <div className="min-h-[180px] flex items-center justify-center p-6 rounded-2xl border-2 border-[#0a0a0a] bg-[#FCE314] text-[#0a0a0a] text-center font-black text-base shadow-[0_4px_0_0_#0a0a0a]">
                     {viewingMoment.text}
