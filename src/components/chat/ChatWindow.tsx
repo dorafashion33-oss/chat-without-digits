@@ -136,10 +136,16 @@ const ChatWindow = ({
     }
   }, [thread.id, thread.messages.length]);
 
+  const lastTypingSentRef = useRef<number>(0);
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setInput(e.target.value);
     const typingAllowed = localStorage.getItem("buzz-privacy-typing") !== "0";
-    if (typingAllowed) onTyping?.(thread.id);
+    const now = Date.now();
+    // Throttle: Har 1.5 second me maximum ek baar network broadcast bhejo
+    if (typingAllowed && now - lastTypingSentRef.current > 1500) {
+      lastTypingSentRef.current = now;
+      onTyping?.(thread.id);
+    }
   };
 
   const handleSend = async () => {
@@ -281,6 +287,14 @@ const ChatWindow = ({
                   ? Date.now() - new Date(thread.profile.last_seen).getTime() < 90000
                   : false;
                 const isUserOnline = Boolean(thread.profile?.is_online && isFresh);
+
+                if (isOtherTyping) {
+                  return (
+                    <p className="text-[11px] font-black text-emerald-600 flex items-center gap-1 animate-pulse">
+                      typing...
+                    </p>
+                  );
+                }
 
                 return isUserOnline ? (
                   <p className="text-[11px] font-bold text-emerald-600 flex items-center gap-1 transition-all duration-300">
@@ -521,8 +535,11 @@ const ChatWindow = ({
           })}
 
           {isOtherTyping && (
-            <div className="flex items-center gap-2 text-xs font-bold text-[#5b5b55] italic bg-white/80 border border-[#0a0a0a] px-3 py-1 rounded-full w-fit">
-              <span>typing...</span>
+            <div className="flex items-center gap-1.5 bg-white border-2 border-[#0a0a0a] px-3 py-2 rounded-2xl rounded-bl-sm w-fit shadow-[0_2px_0_0_#0a0a0a] animate-fade-in">
+              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-bounce [animation-delay:-0.3s]" />
+              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-bounce [animation-delay:-0.15s]" />
+              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-bounce" />
+              <span className="text-[11px] font-bold text-[#0a0a0a] ml-1">typing...</span>
             </div>
           )}
 
