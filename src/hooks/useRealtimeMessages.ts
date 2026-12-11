@@ -76,7 +76,7 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
   const fetchMessages = useCallback(async () => {
     if (!currentUserId) return;
 
-    // 1. Read existing local cache so older purged messages stay forever on user's device
+    // 1. WhatsApp Instant Cache Paint (0ms): App open hote hi chats turant dikhao
     let localMessages: DbMessage[] = [];
     let localProfiles: DbProfile[] = [];
     try {
@@ -85,17 +85,19 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
       if (cached?.profiles) localProfiles = cached.profiles;
     } catch { /* ignore corrupt cache */ }
 
-    // Offline: hydrate completely from local cache
-    if (typeof navigator !== "undefined" && !navigator.onLine) {
-      if (localMessages.length && localProfiles.length) {
-        setProfiles(localProfiles);
-        setThreads(buildThreads(localMessages, localProfiles));
-      }
+    // Instant Render: Bina kisi network delay ke turant chat list paint karein
+    if (localMessages.length && localProfiles.length) {
+      setProfiles(localProfiles);
+      setThreads(buildThreads(localMessages, localProfiles));
       setLoading(false);
+    }
+
+    // Offline: agar internet nahi hai toh yahi stop karein
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
       return;
     }
 
-    // 2. Fetch active server messages
+    // 2. Background Server Sync (Purani chats screen par dikhte hue background me fresh messages fetch karein)
     const { data: serverMessages } = await supabase
       .from("messages")
       .select("*")
