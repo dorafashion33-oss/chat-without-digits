@@ -60,14 +60,12 @@ const ChatWindow = ({
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const prevThreadIdRef = useRef<string>(thread.id);
 
-  // ⚡ 2GB RAM / Low-End Hardware Auto-Detection & Persistent Override
+   // ⚡ Ultra-Smooth Engine: Automatically ON by default (Zero GPU lag, 60fps butter smooth)
   const [ultraSmooth, setUltraSmooth] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
+    if (typeof window === "undefined") return true;
     const saved = localStorage.getItem("buzz:ultra-smooth");
-    if (saved !== null) return saved === "true";
-    const ram = (navigator as any).deviceMemory;
-    const cores = navigator.hardwareConcurrency;
-    return Boolean((ram && ram <= 2) || (cores && cores <= 4));
+    // Hamesha automatically active rahega (default true), jab tak user khud off na kare
+    return saved === null ? true : saved === "true";
   });
 
   // ⚡ DOM Windowing Shield: Low RAM phones par latest 35 messages render honge
