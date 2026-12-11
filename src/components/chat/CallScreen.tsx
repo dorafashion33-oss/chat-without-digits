@@ -108,13 +108,33 @@ const CallScreen = ({
     onToggleVideo();
   };
 
-  const toggleSpeaker = () => {
+  const toggleSpeaker = async () => {
     triggerHaptic();
-    setSpeakerOff((v) => {
-      const next = !v;
-      if (remoteVideoRef.current) remoteVideoRef.current.muted = next;
-      return next;
-    });
+    const nextState = !speakerOff;
+    setSpeakerOff(nextState);
+
+    const mediaEl = remoteVideoRef.current;
+    if (!mediaEl) return;
+
+    // 1. Agar browser setSinkId support karta hai (Chrome/Android)
+    if ("setSinkId" in mediaEl && typeof (mediaEl as any).setSinkId === "function") {
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const speakers = devices.filter((d) => d.kind === "audiooutput");
+        const target = nextState
+          ? speakers.find((d) => d.label.toLowerCase().includes("earpiece") || d.deviceId === "default")
+          : speakers.find((d) => d.label.toLowerCase().includes("speaker") || d.deviceId !== "default");
+        
+        if (target) {
+          await (mediaEl as any).setSinkId(target.deviceId);
+        }
+      } catch { /* sink fallback */ }
+    }
+
+    // 2. Volume scale: Loudspeaker (100%) vs Normal / Earpiece mode (35%)
+    mediaEl.muted = false;
+    mediaEl.volume = nextState ? 0.35 : 1.0;
+    toast.info(nextState ? "🔈 Earpiece / Normal mode" : "🔊 Loudspeaker ON");
   };
 
   const handleFlipCamera = async () => {
@@ -158,7 +178,7 @@ const CallScreen = ({
 
   return (
     <div className="fixed inset-0 z-[100] flex flex-col justify-between overflow-hidden bg-[#0c0d10] text-white select-none">
-      {/* REMOTE VIDEO (When connected) */}
+      {/* REMOTE MEDIA: Voice call me 'hidden' (display: none) nahi karte taaki browser audio play na roke */}
       <video
         ref={remoteVideoRef}
         autoPlay
@@ -166,7 +186,7 @@ const CallScreen = ({
         className={
           isVideoCall && callState === "connected" && !isVideoOff
             ? "absolute inset-0 h-full w-full object-cover"
-            : "hidden"
+            : "opacity-0 pointer-events-none absolute w-1 h-1"
         }
       />
 
