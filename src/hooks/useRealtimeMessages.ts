@@ -40,10 +40,18 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
 
       for (const msg of messages) {
         const otherId = msg.sender_id === currentUserId ? msg.receiver_id : msg.sender_id;
+        
+        // Agar user ne chat clear kar di hai, toh purane messages ko render na karein
+        const clearedKey = `buzz:cleared-at:${currentUserId}:${otherId}`;
+        const clearedAt = typeof localStorage !== "undefined" ? localStorage.getItem(clearedKey) : null;
+        if (clearedAt && new Date(msg.created_at).getTime() <= new Date(clearedAt).getTime()) {
+          continue;
+        }
+
         if (!threadMap.has(otherId)) threadMap.set(otherId, []);
         threadMap.get(otherId)!.push(msg);
       }
-
+      
       const result: ChatThread[] = [];
       for (const [otherId, msgs] of threadMap) {
         const sorted = msgs.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
@@ -391,16 +399,22 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
     (otherUserId: string) => {
       if (!currentUserId) return;
 
-      // 1. INSTANT 0ms: Memory state turant khali karein
+      // 1. Permanent WhatsApp Clear Timestamp store karein
+      const clearTimestamp = new Date().toISOString();
+      try {
+        localStorage.setItem(`buzz:cleared-at:${currentUserId}:${otherUserId}`, clearTimestamp);
+      } catch {}
+
+      // 2. INSTANT: Memory threads me se messages saaf karein
       setThreads((prev) =>
         prev.map((t) =>
           t.id === otherUserId
-            ? { ...t, messages: [], lastMessage: "Chat cleared", unreadCount: 0 }
+            ? { ...t, messages: [], lastMessage: "", unreadCount: 0 }
             : t
         )
       );
 
-      // 2. INSTANT 0ms: LocalStorage cache se saaf karein
+      // 3. LocalStorage cache ko update karein
       try {
         const k = cacheKey(currentUserId);
         const cached = JSON.parse(localStorage.getItem(k) || "null");
@@ -412,7 +426,7 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
         }
       } catch {}
 
-      // 3. Background server delete (0ms wait)
+      // 4. Background server delete apne bheje messages ke liye
       supabase
         .from("messages")
         .delete()
