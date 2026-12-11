@@ -146,18 +146,44 @@ const ChatSidebar = ({
   }, [threads, profiles, cleanSearch, activeFolder, assignments, lockedChatIds, vaultUnlocked]);
 
   // Global search for registered Buzz users who don't have an active conversation thread yet
-  const matchingGlobalUsers = useMemo(() => {
-    if (!cleanSearch || vaultUnlocked) return [];
-    const existingThreadUserIds = new Set(threads.map((t) => t.id));
-    return profiles.filter((p) => {
-      if (p.username === username) return false; // exclude self
-      if (existingThreadUserIds.has(p.user_id)) return false; // already in threads list
-      if (lockedChatIds.includes(p.user_id)) return false; // hide if locked
-      const u = (p.username || "").toLowerCase();
-      const d = (p.display_name || "").toLowerCase();
-      return u.includes(cleanSearch) || d.includes(cleanSearch);
-    });
-  }, [cleanSearch, vaultUnlocked, profiles, username, threads, lockedChatIds]);
+  const [liveSearchedUsers, setLiveSearchedUsers] = useState<DbProfile[]>([]);
+
+  useEffect(() => {
+    if (!cleanSearch || cleanSearch.length < 1 || vaultUnlocked) {
+      setLiveSearchedUsers([]);
+      return;
+    }
+
+    let isMounted = true;
+    const timer = setTimeout(async () => {
+      try {
+        const { data, error } = await supabase
+          .from("profiles")
+          .select("*")
+          .neq("username", username)
+          .or(`username.ilike.%${cleanSearch}%,display_name.ilike.%${cleanSearch}%`)
+          .limit(10);
+
+        if (isMounted && !error && data) {
+          const existingThreadUserIds = new Set(threads.map((t) => t.id));
+          setLiveSearchedUsers(
+            data.filter(
+              (u) => !existingThreadUserIds.has(u.user_id) && !lockedChatIds.includes(u.user_id)
+            )
+          );
+        }
+      } catch (err) {
+        console.error("Live user search error:", err);
+      }
+    }, 200);
+
+    return () => {
+      isMounted = false;
+      clearTimeout(timer);
+    };
+  }, [cleanSearch, vaultUnlocked, username, threads, lockedChatIds]);
+
+  const matchingGlobalUsers = liveSearchedUsers;
 
   // Universal search: Buzz ke sabhi registered users (profiles) + active threads jinhe hide kiya ja sake
   const availableToHide = useMemo(() => {
