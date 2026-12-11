@@ -74,24 +74,52 @@ export default function ClaimUsername() {
     setError("");
 
     try {
-      // 1. Instant account creation via Edge Function (No OTP / No email verification)
-      const { data: claimData, error: claimErr } = await supabase.functions.invoke("claim-username", {
-        body: {
-          username: cleanHandle,
-          password: password,
-          display_name: cleanHandle,
-        },
-      });
+      let registered = false;
 
-      if (claimErr) throw claimErr;
-      if (claimData?.error) throw new Error(claimData.error);
+      // 1. Pehle Edge Function try karein
+      try {
+        const { data: claimData, error: claimErr } = await supabase.functions.invoke("claim-username", {
+          body: {
+            username: cleanHandle,
+            password: password,
+            display_name: cleanHandle,
+          },
+        });
+        if (!claimErr && !claimData?.error) {
+          registered = true;
+        }
+      } catch {
+        // Edge function pending deployment — fallback to direct auth
+      }
 
-      // 2. Direct login
+      // 2. Fallback: Direct Auth creation
       const internalEmail = `${cleanHandle}@buzz.internal`;
+      if (!registered) {
+        const { error: signUpErr } = await supabase.auth.signUp({
+          email: internalEmail,
+          password: password,
+          options: {
+            data: { username: cleanHandle, display_name: cleanHandle },
+          },
+        });
+        if (signUpErr && !signUpErr.message.toLowerCase().includes("already registered")) {
+          throw signUpErr;
+        }
+      }
+
+      // 3. Direct Login
       const { error: loginErr } = await supabase.auth.signInWithPassword({
         email: internalEmail,
         password: password,
       });
+
+      if (loginErr) {
+        const fallback = await supabase.auth.signInWithPassword({
+          email: `${cleanHandle}@buzzofficial.app`,
+          password: password,
+        });
+        if (fallback.error) throw loginErr;
+      }
 
       if (loginErr) {
         const fallback = await supabase.auth.signInWithPassword({
