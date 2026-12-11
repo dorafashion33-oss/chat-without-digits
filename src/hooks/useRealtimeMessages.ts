@@ -221,8 +221,6 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
       )
       .subscribe();
 
-    // Typing indicator channel
-    const typingTimers = new Map<string, NodeJS.Timeout>();
     const typingChannel = supabase
       .channel("typing-indicators")
       .on("broadcast", { event: "typing" }, (payload) => {
@@ -244,6 +242,26 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
           }, 2500);
 
           typingTimers.set(senderId, timeout);
+        }
+      })
+      // ⚡ WhatsApp 0ms Read Receipt: Jaise hi saamne wale ne padha, turant Double Blue Tick (✓✓) paint karein
+      .on("broadcast", { event: "messages-read" }, (payload) => {
+        const { readerId, senderId } = payload.payload || {};
+        if (senderId === currentUserId && readerId) {
+          const nowStr = new Date().toISOString();
+          setThreads((prev) =>
+            prev.map((t) => {
+              if (t.id !== readerId) return t;
+              return {
+                ...t,
+                messages: t.messages.map((m) =>
+                  m.sender_id === currentUserId && !m.read_at
+                    ? { ...m, read_at: nowStr }
+                    : m
+                ),
+              };
+            })
+          );
         }
       })
       .subscribe();
@@ -379,15 +397,45 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
     [currentUserId]
   );
 
-  const markAsRead = useCallback(
+   const markAsRead = useCallback(
     async (senderId: string) => {
       if (!currentUserId) return;
-      await supabase
-        .from("messages")
-        .update({ read_at: new Date().toISOString() })
-        .eq("sender_id", senderId)
-        .eq("receiver_id", currentUserId)
-        .is("read_at", null);
+      const readTimestamp = new Date().toISOString();
+
+      // 1. Optimistic Local State Update (0ms)
+      setThreads((prev) =>
+        prev.map((t) => {
+          if (t.id !== senderId) return t;
+          return {
+            ...t,
+            unreadCount: 0,
+            messages: t.messages.map((m) =>
+              m.sender_id === senderId && !m.read_at
+                ? { ...m, read_at: readTimestamp }
+                : m
+            ),
+          };
+        })
+      );
+
+      // 2. Cloud Database Update
+      try {
+        await supabase
+          .from("messages")
+          .update({ read_at: readTimestamp })
+          .eq("sender_id", senderId)
+          .eq("receiver_id", currentUserId)
+          .is("read_at", null);
+      } catch {}
+
+      // 3. Sender ko 0ms instant broadcast bhejein taaki uski screen par turant Blue Double Tick dikhe
+      try {
+        await supabase.channel("typing-indicators").send({
+          type: "broadcast",
+          event: "messages-read",
+          payload: { readerId: currentUserId, senderId },
+        });
+      } catch {}
     },
     [currentUserId]
   );
