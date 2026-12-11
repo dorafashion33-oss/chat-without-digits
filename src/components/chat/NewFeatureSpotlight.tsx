@@ -42,13 +42,11 @@ export default function NewFeatureSpotlight({ userId }: { userId: string }) {
       .maybeSingle()
       .then(({ data }) => setUsername(data?.username ?? ""));
 
-    const t = setTimeout(() => setOpen(true), 800);
-
+    // Auto-popup removed: Ab sirf Sparkles icon click karne par hi open hoga
     const handleOpen = () => setOpen(true);
     window.addEventListener("buzz:open-spotlight", handleOpen);
 
     return () => {
-      clearTimeout(t);
       window.removeEventListener("buzz:open-spotlight", handleOpen);
     };
   }, [userId]);
@@ -160,22 +158,35 @@ export default function NewFeatureSpotlight({ userId }: { userId: string }) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="w-[94vw] max-w-md md:max-w-2xl lg:max-w-3xl max-h-[92vh] overflow-y-auto rounded-3xl p-0 border-4 border-[#0a0a0a] bg-white shadow-[0_12px_0_0_#0a0a0a]">
+      <DialogContent className="w-[92vw] max-w-md md:max-w-lg max-h-[85vh] overflow-y-auto rounded-3xl p-0 border-4 border-[#0a0a0a] bg-white shadow-[0_10px_0_0_#0a0a0a]">
         
-        {/* Header Bar */}
-        <div className="border-b-2 border-[#0a0a0a] bg-[#FFF6B8] px-6 py-5 text-[#0a0a0a]">
+        {/* Header Bar with explicit (X) Close button */}
+        <div className="border-b-2 border-[#0a0a0a] bg-[#FFF6B8] px-5 py-4 text-[#0a0a0a]">
           <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0a0a0a] bg-white px-3 py-1 text-xs font-black shadow-[0_2px_0_0_#0a0a0a]">
-              <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-              Naya Feature
-            </span>
-            {username && (
-              <span className="rounded-full border-2 border-[#0a0a0a] bg-white px-3 py-0.5 font-mono text-xs font-bold text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a]">
-                @{username}
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0a0a0a] bg-white px-2.5 py-0.5 text-xs font-black shadow-[0_2px_0_0_#0a0a0a]">
+                <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                Naya Feature
               </span>
-            )}
+              {username && (
+                <span className="rounded-full border-2 border-[#0a0a0a] bg-white px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a]">
+                  @{username}
+                </span>
+              )}
+            </div>
+
+            {/* Direct Close Button */}
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-white text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a] hover:bg-[#FCE314] active:scale-95 transition-all"
+              aria-label="Close"
+            >
+              <X className="h-4 w-4 stroke-[2.5]" />
+            </button>
           </div>
-          <DialogTitle className="mt-2.5 text-xl md:text-2xl font-black text-[#0a0a0a] tracking-tight">
+
+          <DialogTitle className="mt-2 text-lg md:text-xl font-black text-[#0a0a0a] tracking-tight">
             Buzz Guest Chat Link
           </DialogTitle>
           <DialogDescription className="mt-1 text-xs md:text-sm font-medium text-[#5b5b55]">
@@ -184,7 +195,7 @@ export default function NewFeatureSpotlight({ userId }: { userId: string }) {
         </div>
 
         {/* Content Body */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6 bz-grid-paper">
+        <div className="flex flex-col gap-4 p-5 bz-grid-paper">
           
           {/* Left Side: 3 Steps */}
           <div className="flex flex-col justify-between space-y-4">
