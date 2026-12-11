@@ -25,7 +25,6 @@ import { useWebRTC } from "@/hooks/useWebRTC";
 import { useGroupCall } from "@/hooks/useGroupCall";
 import type { Session } from "@supabase/supabase-js";
 import { ChatThemeProvider } from "@/components/chat/ChatThemeProvider";
-import NewFeatureSpotlight from "@/components/chat/NewFeatureSpotlight";
 import BuzzLogoAnimation from "@/components/chat/BuzzLogoAnimation";
 import { Bell, X } from "lucide-react";
 
@@ -226,17 +225,30 @@ const Index = () => {
     const profile =
       profiles.find((p) => p.user_id === activeChatId) ||
       (extraProfile?.user_id === activeChatId ? extraProfile : undefined);
-    if (!profile) return null;
+
+    // Instant fallback profile — chat window bina delay ke turant open hogi
+    const resolvedProfile = profile || {
+      id: activeChatId,
+      user_id: activeChatId,
+      username: "user",
+      display_name: "Buzz User",
+      avatar_url: null,
+      bio: null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      website: null,
+    };
+
     return {
       id: activeChatId,
-      profile,
+      profile: resolvedProfile,
       messages: [],
       lastMessage: "",
       lastMessageTime: "",
       unreadCount: 0,
     } as import("@/hooks/useRealtimeMessages").ChatThread;
   })();
-
+  
   const activeGroup = groups.find((g) => g.id === activeGroupId) || null;
   const totalUnread = threads.reduce((sum, t) => sum + t.unreadCount, 0);
   const isOtherTyping = activeChatId ? typingUsers.has(activeChatId) : false;
@@ -312,9 +324,8 @@ const Index = () => {
 
   const isMobileChatOpen = (!!activeChatId || !!activeGroupId) && isStreamsSection;
 
-  return (
+ return (
     <ChatThemeProvider key={session.user.id} userId={session.user.id}>
-      <NewFeatureSpotlight userId={session.user.id} />
       <div className="flex h-dvh min-h-0 w-full min-w-0 overflow-hidden bg-background">
         {/* Call screen overlay */}
         {callState !== "idle" && (
