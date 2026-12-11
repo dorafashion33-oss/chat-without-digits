@@ -198,10 +198,25 @@ const Index = () => {
     return () => subscription.unsubscribe();
   }, []);
 
+  // Active chat me naya message aate hi ya window focus hote hi turant mark as read karein
   useEffect(() => {
-    if (activeChatId) markAsRead(activeChatId);
-  }, [activeChatId, markAsRead]);
+    if (!activeChatId) return;
+    const hasUnread = activeThread?.messages?.some(
+      (m) => m.sender_id === activeChatId && !m.read_at
+    );
+    if (hasUnread) {
+      markAsRead(activeChatId);
+    }
+  }, [activeChatId, activeThread?.messages, markAsRead]);
 
+  // Window/Tab par wapas aane par bhi active chat ko read mark karein
+  useEffect(() => {
+    const handleFocus = () => {
+      if (activeChatId) markAsRead(activeChatId);
+    };
+    window.addEventListener("focus", handleFocus);
+    return () => window.removeEventListener("focus", handleFocus);
+  }, [activeChatId, markAsRead]);
   const isStreamsSection = activeSection === "streams";
   const [extraProfile, setExtraProfile] = useState<import("@/hooks/useRealtimeMessages").DbProfile | null>(null);
 
@@ -256,9 +271,11 @@ const Index = () => {
 
   const handleSendMessage = useCallback(
     (receiverId: string, text: string) => {
+      // WhatsApp Rule: Reply bhejte hi saamne wale ke unread messages ko turant read mark karein
+      markAsRead(receiverId);
       sendMessage(receiverId, text);
     },
-    [sendMessage]
+    [sendMessage, markAsRead]
   );
 
   const handleNavigate = useCallback((section: NavSection) => {
