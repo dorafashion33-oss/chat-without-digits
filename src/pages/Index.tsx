@@ -26,6 +26,7 @@ import { useGroupCall } from "@/hooks/useGroupCall";
 import type { Session } from "@supabase/supabase-js";
 import { ChatThemeProvider } from "@/components/chat/ChatThemeProvider";
 import BuzzLogoAnimation from "@/components/chat/BuzzLogoAnimation";
+import NewFeatureSpotlight from "@/components/chat/NewFeatureSpotlight";
 import { Bell, X } from "lucide-react";
 
 const Index = () => {
@@ -324,8 +325,9 @@ const Index = () => {
 
   const isMobileChatOpen = (!!activeChatId || !!activeGroupId) && isStreamsSection;
 
- return (
+return (
     <ChatThemeProvider key={session.user.id} userId={session.user.id}>
+      <NewFeatureSpotlight userId={session.user.id} />
       <div className="flex h-dvh min-h-0 w-full min-w-0 overflow-hidden bg-background">
         {/* Call screen overlay */}
         {callState !== "idle" && (
