@@ -542,8 +542,12 @@ const Index = () => {
               onClearChat={clearChat}
               onDeleteChat={deleteChat}
             />
-          ) : (
-            <EmptyChat />
+         ) : (
+            <EmptyChat
+              section={activeSection}
+              username={username}
+              onNavigate={handleNavigate}
+            />
           )}
         </div>
 
