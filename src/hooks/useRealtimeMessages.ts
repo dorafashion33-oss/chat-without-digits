@@ -41,12 +41,21 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
       for (const msg of messages) {
         const otherId = msg.sender_id === currentUserId ? msg.receiver_id : msg.sender_id;
         
-        // Agar user ne chat clear kar di hai, toh purane messages ko render na karein
+                // Agar user ne chat clear kar di hai, toh purane messages ko render na karein
         const clearedKey = `buzz:cleared-at:${currentUserId}:${otherId}`;
         const clearedAt = typeof localStorage !== "undefined" ? localStorage.getItem(clearedKey) : null;
         if (clearedAt && new Date(msg.created_at).getTime() <= new Date(clearedAt).getTime()) {
           continue;
         }
+
+        // WhatsApp Rule: "Delete for me" wale messages ko is user ke liye hide karein
+        try {
+          const forMeKey = `buzz:deleted-for-me:${currentUserId}`;
+          const deletedForMe = JSON.parse(localStorage.getItem(forMeKey) || "[]");
+          if (Array.isArray(deletedForMe) && deletedForMe.includes(msg.id)) {
+            continue;
+          }
+        } catch {}
 
         if (!threadMap.has(otherId)) threadMap.set(otherId, []);
         threadMap.get(otherId)!.push(msg);
@@ -354,11 +363,11 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
     return () => window.removeEventListener("online", flush);
   }, [currentUserId, fetchMessages]);
 
-  const deleteMessage = useCallback(
-    (messageId: string) => {
+    const deleteMessage = useCallback(
+    (messageId: string, mode: "for_me" | "for_everyone" = "for_everyone") => {
       if (!currentUserId) return;
 
-      // 1. INSTANT 0ms OPTIMISTIC UI: Screen se turant hatayein
+      // 1. INSTANT 0ms OPTIMISTIC UI: Current user ki screen se turant hatayein
       setThreads((prev) =>
         prev.map((t) => ({
           ...t,
@@ -366,7 +375,7 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
         }))
       );
 
-      // 2. Local storage cache se turant hatayein
+      // 2. Local storage cache se hatayein
       try {
         const k = cacheKey(currentUserId);
         const cached = JSON.parse(localStorage.getItem(k) || "null");
@@ -376,15 +385,34 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
         }
       } catch {}
 
-      // 3. Background server delete (UI ko block kiye bina)
+      if (mode === "for_me") {
+        // "Delete for Me": Message ID ko local hidden register me save karein (saamne wale ko dikhta rahega)
+        try {
+          const forMeKey = `buzz:deleted-for-me:${currentUserId}`;
+          const currentList = JSON.parse(localStorage.getItem(forMeKey) || "[]");
+          if (!currentList.includes(messageId)) {
+            currentList.push(messageId);
+            localStorage.setItem(forMeKey, JSON.stringify(currentList));
+          }
+        } catch {}
+        return;
+      }
+
+      // "Delete for Everyone": Database se delete karein aur Realtime broadcast bhein
       supabase
         .from("messages")
         .delete()
         .eq("id", messageId)
-        .eq("sender_id", currentUserId)
         .then(({ error }) => {
           if (error) console.error("Background delete message error:", error);
         });
+
+      // Broadcast event taaki saamne wale ka window bhi bina refresh ke turant message hata de
+      supabase.channel("typing-indicators").send({
+        type: "broadcast",
+        event: "message-deleted",
+        payload: { messageId },
+      });
     },
     [currentUserId]
   );
