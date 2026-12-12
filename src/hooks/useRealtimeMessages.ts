@@ -439,14 +439,14 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
     },
     [currentUserId]
   );
-
-    const sendTyping = useCallback(
+  
+     const sendTyping = useCallback(
     async (receiverId: string) => {
       if (!currentUserId) return;
       await supabase.channel("typing-indicators").send({
         type: "broadcast",
         event: "typing",
-        payload: { user_id: currentUserId, receiver_id: receiverId },
+        payload: { senderId: currentUserId, receiverId },
       });
     },
     [currentUserId]
