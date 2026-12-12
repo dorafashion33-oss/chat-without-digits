@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { BarChart2, Play, Pause, Volume2, Ghost, X, ZoomIn, ZoomOut, Download, Maximize2 } from "lucide-react";
 import { parseVoice, GHOST_EFFECTS } from "@/lib/ghostVoice";
+
 interface MessageContentProps {
   text: string;
   isOwn?: boolean;
@@ -75,20 +77,15 @@ const MessageContent = ({ text }: MessageContentProps) => {
   // ─── 4. Image with WhatsApp-Style Full-Screen HD Lightbox ───
   const imgMatch = text.match(/^\[img\](.*?)\[\/img\](?:\n([\s\S]*))?$/);
   if (imgMatch) {
-    return (
-      <ChatImageWithLightbox src={imgMatch[1]} caption={imgMatch[2]} />
-    );
+    return <ChatImageWithLightbox src={imgMatch[1]} caption={imgMatch[2]} />;
   }
-  
-   const vidMatch = text.match(/^\[video\](.*?)\[\/video\](?:\n([\s\S]*))?$/);
+
+  // ─── Video message ───
+  const vidMatch = text.match(/^\[video\](.*?)\[\/video\](?:\n([\s\S]*))?$/);
   if (vidMatch) {
     return (
       <div className="space-y-1.5">
-        <video
-          src={vidMatch[1]}
-          controls
-          className="max-h-64 rounded-xl border-2 border-[#0a0a0a]"
-        />
+        <video src={vidMatch[1]} controls className="max-h-64 rounded-xl border-2 border-[#0a0a0a]" />
         {vidMatch[2] && <p className="whitespace-pre-wrap break-words">{vidMatch[2]}</p>}
       </div>
     );
@@ -129,7 +126,7 @@ const MessageContent = ({ text }: MessageContentProps) => {
   return <p className="whitespace-pre-wrap break-words">{text}</p>;
 };
 
-// ─── Audio Bubble Player Component (WhatsApp/Telegram Style) ───
+// ─── Audio Bubble Player Component ───
 function VoiceBubblePlayer({
   audioSrc,
   effectId = "normal",
@@ -240,7 +237,6 @@ function VoiceBubblePlayer({
           {playing ? <Pause className="h-4 w-4 fill-current" /> : <Play className="h-4 w-4 fill-current ml-0.5" />}
         </button>
 
-        {/* Interactive Clickable Scrubber Bars */}
         <div className="flex flex-1 items-center justify-between gap-[3px] h-7 px-1 cursor-pointer">
           {waveformHeights.map((h, i) => {
             const progress = duration > 0 ? (currentTime / duration) * waveformHeights.length : 0;
@@ -267,7 +263,7 @@ function VoiceBubblePlayer({
   );
 }
 
-// NEW COMPONENT (File ke aakhir me jodhein):
+// ─── WhatsApp-Style Full-Screen HD Lightbox via React Portal ───
 function ChatImageWithLightbox({ src, caption }: { src: string; caption?: string }) {
   const [isOpen, setIsOpen] = useState(false);
   const [scale, setScale] = useState(1);
@@ -309,12 +305,15 @@ function ChatImageWithLightbox({ src, caption }: { src: string; caption?: string
 
   return (
     <>
-      <div className="space-y-1.5">
+      <div className="space-y-1.5 select-none">
         <div
-          onClick={() => setIsOpen(true)}
-          className="group relative cursor-pointer overflow-hidden rounded-xl border-2 border-[#0a0a0a] transition-all hover:shadow-[0_4px_0_0_#0a0a0a]"
+          onClick={(e) => {
+            e.stopPropagation();
+            setIsOpen(true);
+          }}
+          onPointerDown={(e) => e.stopPropagation()}
+          className="group relative cursor-pointer overflow-hidden rounded-xl border-2 border-[#0a0a0a] bg-black/5 transition-all hover:shadow-[0_4px_0_0_#0a0a0a]"
         >
-          
           <img
             src={src}
             alt="Attached media"
@@ -323,82 +322,89 @@ function ChatImageWithLightbox({ src, caption }: { src: string; caption?: string
             className="max-h-72 w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
 
-          <div className="absolute inset-0 flex items-center justify-center bg-black/20 opacity-0 backdrop-blur-[1px] transition-opacity group-hover:opacity-100">
-            <span className="flex items-center gap-1 rounded-full border border-white/40 bg-black/60 px-2.5 py-1 text-[10px] font-bold text-white shadow-md">
-              <Maximize2 className="h-3 w-3" /> View HD
+          <div className="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 backdrop-blur-[1px] transition-opacity group-hover:opacity-100">
+            <span className="flex items-center gap-1.5 rounded-full border border-white/40 bg-black/70 px-3 py-1.5 text-xs font-bold text-white shadow-lg">
+              <Maximize2 className="h-3.5 w-3.5" /> View HD
             </span>
           </div>
         </div>
-        {caption && <p className="whitespace-pre-wrap break-words">{caption}</p>}
+        {caption && <p className="whitespace-pre-wrap break-words text-xs">{caption}</p>}
       </div>
 
-      {isOpen && (
-        <div
-          onClick={() => setIsOpen(false)}
-          className="fixed inset-0 z-[9999] flex flex-col items-center justify-between bg-black/95 p-4 backdrop-blur-md animate-fade-in"
-        >
-          {/* Top Bar */}
+      {isOpen &&
+        createPortal(
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="flex w-full max-w-4xl items-center justify-between py-2 text-white"
+            onClick={() => setIsOpen(false)}
+            className="fixed inset-0 z-[99999] flex flex-col items-center justify-between bg-black/95 p-4 backdrop-blur-md animate-in fade-in duration-200 select-none"
           >
-            <span className="text-xs font-mono font-bold tracking-wider opacity-70">BUZZ HD VIEWER</span>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setScale((s) => Math.min(s + 0.3, 3))}
-                className="rounded-lg border border-white/20 bg-white/10 p-2 text-white hover:bg-white/20"
-                title="Zoom In"
-              >
-                <ZoomIn className="h-4 w-4" />
-              </button>
-              <button
-                onClick={() => setScale((s) => Math.max(s - 0.3, 0.7))}
-                className="rounded-lg border border-white/20 bg-white/10 p-2 text-white hover:bg-white/20"
-                title="Zoom Out"
-              >
-                <ZoomOut className="h-4 w-4" />
-              </button>
-              <button
-                onClick={handleDownload}
-                className="rounded-lg border border-white/20 bg-white/10 p-2 text-white hover:bg-white/20"
-                title="Save Image"
-              >
-                <Download className="h-4 w-4" />
-              </button>
-              <button
-                onClick={() => setIsOpen(false)}
-                className="rounded-lg border border-white/20 bg-red-600/80 p-2 text-white hover:bg-red-600"
-                title="Close"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-
-          {/* Centered Image */}
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative flex flex-1 items-center justify-center overflow-hidden p-2"
-          >
-            <img
-              src={src}
-              alt="Full view"
-              style={{ transform: `scale(${scale})` }}
-              className="max-h-[82vh] max-w-[92vw] select-none rounded-lg object-contain shadow-2xl transition-transform duration-200"
-            />
-          </div>
-
-          {/* Bottom Caption */}
-          {caption && (
+            {/* Top Bar */}
             <div
               onClick={(e) => e.stopPropagation()}
-              className="max-w-2xl rounded-xl border border-white/10 bg-black/60 px-4 py-2 text-center text-xs text-white backdrop-blur-md"
+              className="flex w-full max-w-4xl items-center justify-between py-2 text-white"
             >
-              {caption}
+              <div className="flex items-center gap-2">
+                <span className="rounded-md border border-white/20 bg-white/10 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider">
+                  BUZZ HD MEDIA
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setScale((s) => Math.min(s + 0.3, 3))}
+                  className="rounded-xl border border-white/20 bg-white/10 p-2.5 text-white hover:bg-white/20 transition-colors"
+                  title="Zoom In"
+                >
+                  <ZoomIn className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => setScale((s) => Math.max(s - 0.3, 0.7))}
+                  className="rounded-xl border border-white/20 bg-white/10 p-2.5 text-white hover:bg-white/20 transition-colors"
+                  title="Zoom Out"
+                >
+                  <ZoomOut className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={handleDownload}
+                  className="rounded-xl border border-white/20 bg-white/10 p-2.5 text-white hover:bg-white/20 transition-colors"
+                  title="Download Image"
+                >
+                  <Download className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => setIsOpen(false)}
+                  className="rounded-xl border border-white/20 bg-red-600/80 p-2.5 text-white hover:bg-red-600 transition-colors"
+                  title="Close"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
-          )}
-        </div>
-      )}
+
+            {/* Centered Image with Zoom & Double-Tap Reset */}
+            <div
+              onClick={(e) => e.stopPropagation()}
+              onDoubleClick={() => setScale((s) => (s > 1 ? 1 : 2))}
+              className="relative flex flex-1 items-center justify-center overflow-hidden p-2 w-full max-w-5xl"
+            >
+              <img
+                src={src}
+                alt="Full view"
+                style={{ transform: `scale(${scale})` }}
+                className="max-h-[82vh] max-w-[92vw] select-none rounded-xl object-contain shadow-2xl transition-transform duration-200 cursor-zoom-in"
+              />
+            </div>
+
+            {/* Caption bar */}
+            {caption && (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="max-w-2xl rounded-xl border border-white/10 bg-black/70 px-4 py-2 text-center text-xs text-white backdrop-blur-md"
+              >
+                {caption}
+              </div>
+            )}
+          </div>,
+          document.body
+        )}
     </>
   );
 }
