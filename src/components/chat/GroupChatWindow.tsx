@@ -11,6 +11,7 @@ import {
   X,
   FileText,
   Forward,
+  Copy,
   MoreVertical,
   LogOut,
   Camera,
@@ -532,6 +533,19 @@ const GroupChatWindow = ({
                   {/* Actions Dropdown */}
                   <div className="absolute -top-2 right-1 hidden group-hover:flex items-center gap-0.5 rounded-md border border-[#0a0a0a] bg-white p-0.5 shadow-[0_1px_0_0_#0a0a0a]">
                     <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(msg.text);
+                        if ("vibrate" in navigator) navigator.vibrate(25);
+                        toast.success("Group message copied! 📋", { duration: 1500 });
+                      }}
+                      className="p-1 hover:bg-[#FFF6B8] rounded text-[#0a0a0a]"
+                      title="Copy message"
+                    >
+                      <Copy className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setForwardMessage({ id: msg.id, text: msg.text })}
                       className="p-1 hover:bg-[#FFF6B8] rounded text-[#0a0a0a]"
                       title="Forward"
