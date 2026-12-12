@@ -66,10 +66,11 @@ const ChatWindow = ({
   onDeleteChat,
 }: ChatWindowProps) => {
   const [input, setInput] = useState("");
-  const [editingMessage, setEditingMessage] = useState<DbMessage | null>(null);
+ const [editingMessage, setEditingMessage] = useState<DbMessage | null>(null);
   const [editText, setEditText] = useState("");
   const [replyTo, setReplyTo] = useState<DbMessage | null>(null);
   const [forwardMessage, setForwardMessage] = useState<DbMessage | null>(null);
+  const [deleteDialogMsg, setDeleteDialogMsg] = useState<DbMessage | null>(null);
   const [showProfile, setShowProfile] = useState(false);
   const [activePartnerProfile, setActivePartnerProfile] = useState<DbProfile | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -566,12 +567,13 @@ const ChatWindow = ({
                   >
                     <Paperclip className="h-3 w-3" />
                   </button>
-                  {isOwn && onDeleteMessage && (
+                  {/* Delete Button (Apne aur saamne wale dono messages ke liye) */}
+                  {onDeleteMessage && (
                     <button
                       type="button"
-                      onClick={() => onDeleteMessage(msg.id)}
+                      onClick={() => setDeleteDialogMsg(msg)}
                       className="rounded border border-[#0a0a0a] bg-white p-1 text-red-600 shadow-[0_1px_0_0_#0a0a0a] hover:bg-red-50 active:scale-95 transition-transform"
-                      title="Delete"
+                      title="Delete message"
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>
@@ -759,5 +761,67 @@ function formatLastSeen(lastSeenIso?: string | null): string {
   if (isYesterday) return `last seen yesterday at ${timeStr}`;
   return `last seen ${date.toLocaleDateString([], { day: "numeric", month: "short" })} at ${timeStr}`;
 }
+
+      {/* WhatsApp-Style Delete Message Modal */}
+      {deleteDialogMsg && (
+        <div
+          onClick={() => setDeleteDialogMsg(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl border-2 border-[#0a0a0a] bg-[#fffbec] p-5 shadow-[0_6px_0_0_#0a0a0a]"
+          >
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-[#0a0a0a] bg-red-100 text-red-600 shadow-[0_2px_0_0_#0a0a0a]">
+                <Trash2 className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-black text-[#0a0a0a]">Delete message?</h3>
+                <p className="text-xs text-[#5b5b55]">
+                  {deleteDialogMsg.sender_id === currentUserId
+                    ? "Aap is message ko sabke liye ya sirf apne liye hata sakte hain."
+                    : "Yeh message sirf aapki screen se hataya jayega."}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 flex flex-col gap-2">
+              {/* Delete for Everyone sirf bhejne wale ko dikhega */}
+              {deleteDialogMsg.sender_id === currentUserId && (
+                <button
+                  onClick={() => {
+                    (onDeleteMessage as any)(deleteDialogMsg.id, "for_everyone");
+                    setDeleteDialogMsg(null);
+                    toast.success("Message deleted for everyone");
+                  }}
+                  className="w-full rounded-xl border-2 border-[#0a0a0a] bg-red-500 py-2.5 text-xs font-black text-white shadow-[0_2px_0_0_#0a0a0a] hover:bg-red-600 active:translate-y-0.5 transition-all"
+                >
+                  Delete for Everyone (सबके लिए हटाएं)
+                </button>
+              )}
+
+              {/* Delete for Me dono ko dikhega */}
+              <button
+                onClick={() => {
+                  (onDeleteMessage as any)(deleteDialogMsg.id, "for_me");
+                  setDeleteDialogMsg(null);
+                  toast.success("Message deleted for me");
+                }}
+                className="w-full rounded-xl border-2 border-[#0a0a0a] bg-[#FCE314] py-2.5 text-xs font-black text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a] hover:bg-[#ebd30e] active:translate-y-0.5 transition-all"
+              >
+                Delete for Me (सिर्फ मेरे लिए हटाएं)
+              </button>
+
+              <button
+                onClick={() => setDeleteDialogMsg(null)}
+                className="w-full rounded-xl border-2 border-[#0a0a0a] bg-white py-2 text-xs font-bold text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a] hover:bg-gray-50 active:translate-y-0.5 transition-all"
+              >
+                Cancel (रद्द करें)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
 export default ChatWindow;
