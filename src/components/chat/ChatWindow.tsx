@@ -1,12 +1,33 @@
-import { Phone, Video, Send, ArrowLeft, Trash2, Reply, X, Paperclip, Check, CheckCheck, MoreVertical, Eraser, ShieldAlert, Zap, Copy } from "lucide-react";
+import {
+  Phone,
+  Video,
+  Send,
+  ArrowLeft,
+  Trash2,
+  Reply,
+  X,
+  Paperclip,
+  Check,
+  CheckCheck,
+  MoreVertical,
+  Eraser,
+  ShieldAlert,
+  Zap,
+  Copy,
+} from "lucide-react";
 import { compressImage } from "@/lib/imageCompress";
 import { useState, useRef, useEffect, useMemo } from "react";
-import { Phone, Video, Send, ArrowLeft, Trash2, Reply, X, Paperclip, Check, CheckCheck, MoreVertical, Eraser, ShieldAlert, Zap } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { motion } from "framer-motion";
 import { type ChatThread, type DbMessage, type DbProfile } from "@/hooks/useRealtimeMessages";
 import EmojiPicker from "./EmojiPicker";
-import MessageForwardDialog, { type ForwardRecipient } from "./MessageForwardDialog";
+import MessageForwardDialog from "./MessageForwardDialog";
 import UserProfileDialog from "./UserProfileDialog";
 import VoiceMessageButton from "./VoiceMessageButton";
 import MessageContent from "./MessageContent";
@@ -61,11 +82,10 @@ const ChatWindow = ({
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const prevThreadIdRef = useRef<string>(thread.id);
 
-   // ⚡ Ultra-Smooth Engine: Automatically ON by default (Zero GPU lag, 60fps butter smooth)
+  // ⚡ Ultra-Smooth Engine: Automatically ON by default (Zero GPU lag, 60fps)
   const [ultraSmooth, setUltraSmooth] = useState<boolean>(() => {
     if (typeof window === "undefined") return true;
     const saved = localStorage.getItem("buzz:ultra-smooth");
-    // Hamesha automatically active rahega (default true), jab tak user khud off na kare
     return saved === null ? true : saved === "true";
   });
 
@@ -149,6 +169,20 @@ const ChatWindow = ({
     }
   };
 
+  // 📋 Copy Helper Function: Message text clipboard me copy karta hai
+  const handleCopyMessage = (text: string) => {
+    let cleanText = text;
+    if (cleanText.startsWith("[reply:")) {
+      const closingBracket = cleanText.indexOf("]");
+      if (closingBracket !== -1) {
+        cleanText = cleanText.slice(closingBracket + 1).trim();
+      }
+    }
+    navigator.clipboard.writeText(cleanText);
+    if ("vibrate" in navigator) navigator.vibrate(25);
+    toast.success("Message copied! 📋", { duration: 1500 });
+  };
+
   const handleSend = async () => {
     let textToSend = input.trim();
 
@@ -228,6 +262,7 @@ const ChatWindow = ({
     <div className="flex h-full flex-col bg-white">
       {/* 🇮🇳 Tiranga Chat Header Ribbon */}
       <div className="h-1 w-full bg-gradient-to-r from-[#FF9933] via-white to-[#138808] flex-shrink-0 animate-pulse" />
+      
       {/* Header */}
       <div className="flex items-center justify-between border-b-2 border-[#0a0a0a] bg-[#fffbec] px-4 py-3 shadow-sm">
         <div className="flex items-center gap-3">
@@ -476,7 +511,7 @@ const ChatWindow = ({
                     if ("vibrate" in navigator) navigator.vibrate([20, 30]);
                     toast("❤️ Liked message", { duration: 1500 });
                   }}
-                                    className={`relative max-w-[82%] cursor-pointer select-text rounded-2xl border-2 border-[#0a0a0a] px-3.5 py-2.5 text-xs font-medium shadow-[0_3px_0_0_#0a0a0a] transition-shadow active:shadow-[0_1px_0_0_#0a0a0a] ${
+                  className={`relative max-w-[82%] cursor-pointer select-text rounded-2xl border-2 border-[#0a0a0a] px-3.5 py-2.5 text-xs font-medium shadow-[0_3px_0_0_#0a0a0a] transition-shadow active:shadow-[0_1px_0_0_#0a0a0a] ${
                     isOwn
                       ? "bg-[#FFF6B8] text-[#0a0a0a]"
                       : isPhotoTheme(theme)
@@ -546,7 +581,8 @@ const ChatWindow = ({
             );
           })}
 
-                    {isOtherTyping && (
+          {/* Ultra-Smooth Fluid Typing Wave Bubble */}
+          {isOtherTyping && (
             <motion.div
               initial={{ opacity: 0, y: 6, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -573,6 +609,7 @@ const ChatWindow = ({
               </span>
             </motion.div>
           )}
+
           <div ref={messagesEndRef} />
         </div>
       </div>
