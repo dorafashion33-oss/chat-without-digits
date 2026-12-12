@@ -711,17 +711,20 @@ const MomentsPanel = ({
                     </span>
                   )}
                   
-                  {viewingMoment.user_id === currentUserId && (
+                 {viewingMoment.user_id === currentUserId && (
                     <button
                       onClick={() => {
-                        onDeleteMoment(viewingMoment.id);
-                        setViewingMomentId(null);
-                        setShowViewersList(false);
-                        toast.success(tr(lang, "Moment deleted", "मोमेंट हटा दिया गया"));
+                        if (confirm(tr(lang, "Delete this moment update?", "क्या आप इस मोमेंट को हटाना चाहते हैं?"))) {
+                          onDeleteMoment(viewingMoment.id);
+                          setViewingMomentId(null);
+                          setShowViewersList(false);
+                          toast.success(tr(lang, "Moment deleted", "मोमेंट हटा दिया गया"));
+                        }
                       }}
-                      className="flex items-center gap-1 text-red-600 hover:underline text-xs font-black"
+                      className="p-1.5 rounded-full bg-red-500/80 text-white hover:bg-red-600 transition-colors shadow-sm"
+                      title={tr(lang, "Delete", "हटाएं")}
                     >
-                      <Trash2 className="h-3.5 w-3.5" /> {tr(lang, "Delete", "डिलीट")}
+                      <Trash2 className="h-4 w-4" />
                     </button>
                   )}
                 </div>
