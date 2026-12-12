@@ -1,3 +1,4 @@
+import { Phone, Video, Send, ArrowLeft, Trash2, Reply, X, Paperclip, Check, CheckCheck, MoreVertical, Eraser, ShieldAlert, Zap, Copy } from "lucide-react";
 import { compressImage } from "@/lib/imageCompress";
 import { useState, useRef, useEffect, useMemo } from "react";
 import { Phone, Video, Send, ArrowLeft, Trash2, Reply, X, Paperclip, Check, CheckCheck, MoreVertical, Eraser, ShieldAlert, Zap } from "lucide-react";
@@ -475,7 +476,7 @@ const ChatWindow = ({
                     if ("vibrate" in navigator) navigator.vibrate([20, 30]);
                     toast("❤️ Liked message", { duration: 1500 });
                   }}
-                  className={`relative max-w-[82%] cursor-pointer select-none rounded-2xl border-2 border-[#0a0a0a] px-3.5 py-2.5 text-xs font-medium shadow-[0_3px_0_0_#0a0a0a] transition-shadow active:shadow-[0_1px_0_0_#0a0a0a] ${
+                                    className={`relative max-w-[82%] cursor-pointer select-text rounded-2xl border-2 border-[#0a0a0a] px-3.5 py-2.5 text-xs font-medium shadow-[0_3px_0_0_#0a0a0a] transition-shadow active:shadow-[0_1px_0_0_#0a0a0a] ${
                     isOwn
                       ? "bg-[#FFF6B8] text-[#0a0a0a]"
                       : isPhotoTheme(theme)
@@ -487,7 +488,7 @@ const ChatWindow = ({
                 >
                   <MessageContent text={msg.text} isOwn={isOwn} />
 
-                  <div className="mt-1 flex items-center justify-end gap-1.5 text-[9px] font-mono font-bold text-[#5b5b55]">
+                  <div className="mt-1 flex items-center justify-end gap-1.5 text-[9px] font-mono font-bold text-[#5b5b55] select-none">
                     <span>{new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
                     {isOwn && (
                       <span>
@@ -501,29 +502,40 @@ const ChatWindow = ({
                   </div>
                 </motion.div>
 
-                {/* Action Buttons */}
-                <div className="opacity-0 group-hover/msg:opacity-100 flex items-center gap-1 mt-1 transition-opacity">
+                {/* Action Buttons: Copy, Reply, Forward, Delete */}
+                <div className="opacity-0 group-hover/msg:opacity-100 flex items-center gap-1 mt-1 transition-opacity select-none">
                   <button
+                    type="button"
+                    onClick={() => handleCopyMessage(msg.text)}
+                    className="rounded border border-[#0a0a0a] bg-white p-1 text-[#0a0a0a] shadow-[0_1px_0_0_#0a0a0a] hover:bg-[#FFF6B8] active:scale-95 transition-transform"
+                    title="Copy message (कॉपी करें)"
+                  >
+                    <Copy className="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => {
                       if ("vibrate" in navigator) navigator.vibrate(20);
                       setReplyTo(msg);
                     }}
-                    className="rounded border border-[#0a0a0a] bg-white p-1 shadow-[0_1px_0_0_#0a0a0a] hover:bg-[#FFF6B8]"
+                    className="rounded border border-[#0a0a0a] bg-white p-1 text-[#0a0a0a] shadow-[0_1px_0_0_#0a0a0a] hover:bg-[#FFF6B8] active:scale-95 transition-transform"
                     title="Reply (Swipe right also works!)"
                   >
                     <Reply className="h-3 w-3" />
                   </button>
                   <button
+                    type="button"
                     onClick={() => setForwardMessage(msg)}
-                    className="rounded border border-[#0a0a0a] bg-white p-1 shadow-[0_1px_0_0_#0a0a0a] hover:bg-[#FFF6B8]"
+                    className="rounded border border-[#0a0a0a] bg-white p-1 text-[#0a0a0a] shadow-[0_1px_0_0_#0a0a0a] hover:bg-[#FFF6B8] active:scale-95 transition-transform"
                     title="Forward"
                   >
                     <Paperclip className="h-3 w-3" />
                   </button>
                   {isOwn && onDeleteMessage && (
                     <button
+                      type="button"
                       onClick={() => onDeleteMessage(msg.id)}
-                      className="rounded border border-[#0a0a0a] bg-white p-1 text-red-600 shadow-[0_1px_0_0_#0a0a0a] hover:bg-red-50"
+                      className="rounded border border-[#0a0a0a] bg-white p-1 text-red-600 shadow-[0_1px_0_0_#0a0a0a] hover:bg-red-50 active:scale-95 transition-transform"
                       title="Delete"
                     >
                       <Trash2 className="h-3 w-3" />
@@ -534,15 +546,33 @@ const ChatWindow = ({
             );
           })}
 
-          {isOtherTyping && (
-            <div className="flex items-center gap-1.5 bg-white border-2 border-[#0a0a0a] px-3 py-2 rounded-2xl rounded-bl-sm w-fit shadow-[0_2px_0_0_#0a0a0a] animate-fade-in">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-bounce [animation-delay:-0.3s]" />
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-bounce [animation-delay:-0.15s]" />
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-bounce" />
-              <span className="text-[11px] font-bold text-[#0a0a0a] ml-1">typing...</span>
-            </div>
+                    {isOtherTyping && (
+            <motion.div
+              initial={{ opacity: 0, y: 6, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 4, scale: 0.95 }}
+              className="flex items-center gap-2 bg-white border-2 border-[#0a0a0a] px-3.5 py-2 rounded-2xl rounded-bl-sm w-fit shadow-[0_2px_0_0_#0a0a0a]"
+            >
+              <div className="flex items-center gap-1 py-0.5">
+                {[0, 1, 2].map((i) => (
+                  <motion.span
+                    key={i}
+                    animate={{ y: [0, -4, 0], opacity: [0.35, 1, 0.35] }}
+                    transition={{
+                      repeat: Infinity,
+                      duration: 0.9,
+                      delay: i * 0.16,
+                      ease: "easeInOut",
+                    }}
+                    className="h-2 w-2 rounded-full bg-emerald-500 inline-block"
+                  />
+                ))}
+              </div>
+              <span className="font-mono text-[11px] font-black text-[#0a0a0a] tracking-tight">
+                @{displayName} is typing...
+              </span>
+            </motion.div>
           )}
-
           <div ref={messagesEndRef} />
         </div>
       </div>
