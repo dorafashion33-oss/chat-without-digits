@@ -421,33 +421,50 @@ const Index = () => {
             isMobileChatOpen ? "hidden lg:block" : "block"
           }`}
         >
-          {/* Persistent Permissions Opt-in Banner */}
+                    {/* Sleek Modern Permissions Opt-in Card */}
           {showPushPrompt && (
-            <div className="relative z-50 flex items-center justify-between border-b-2 border-[#0a0a0a] bg-[#FFF6B8] px-4 py-2.5 text-xs text-[#0a0a0a] shadow-sm">
-              <div className="flex items-center gap-2">
-                <Bell className="h-4 w-4 text-[#0a0a0a] animate-bounce shrink-0" />
-                <span className="font-bold text-[11px] leading-tight text-[#0a0a0a]">
-                  Allow Notifications & Calls: Get background rings when closed.
-                </span>
+            <div className="relative z-50 m-3 overflow-hidden rounded-2xl border-2 border-[#0a0a0a] bg-[#fffbec] p-3.5 shadow-[0_4px_0_0_#0a0a0a]">
+              {/* 🇮🇳 Top Tiranga Accent */}
+              <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#FF9933] via-white to-[#138808]" />
+
+              <div className="flex items-start gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-[#0a0a0a] bg-[#FCE314] text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a]">
+                  <Bell className="h-4 w-4 animate-bounce" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h4 className="text-xs font-black text-[#0a0a0a] tracking-tight">
+                    Allow Calls & Message Alerts
+                  </h4>
+                  <p className="mt-0.5 text-[11px] font-medium leading-snug text-[#4b4b46]">
+                    Get instant background ringtones & notifications even when Buzz is closed.
+                  </p>
+                </div>
+                <button
+                  onClick={() => setShowPushPrompt(false)}
+                  className="shrink-0 p-1 rounded-lg text-[#0a0a0a]/60 hover:text-[#0a0a0a] hover:bg-black/5"
+                  aria-label="Dismiss"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+
+              <div className="mt-3 flex items-center gap-2">
                 <button
                   onClick={handleEnablePushNotification}
-                  className="bz-btn bz-btn-ink px-2.5 py-1 text-[11px] font-black uppercase text-amber-300 shadow-[0_2px_0_0_#0a0a0a]"
+                  className="flex-1 rounded-xl border-2 border-[#0a0a0a] bg-[#FCE314] py-2 text-center text-xs font-black text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a] hover:bg-[#ebd30e] active:translate-y-0.5 transition-all"
                 >
-                  Allow Now
+                  Turn On Notifications 🔔
                 </button>
                 <button
                   onClick={() => setShowPushPrompt(false)}
-                  className="p-1 hover:bg-black/10 rounded-lg text-[#0a0a0a]"
-                  aria-label="Dismiss"
+                  className="rounded-xl border-2 border-[#0a0a0a] bg-white px-3 py-2 text-xs font-bold text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a] hover:bg-gray-50 active:translate-y-0.5 transition-all"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  Later
                 </button>
               </div>
             </div>
           )}
-
+          
           {isStreamsSection ? (
             showGroups ? (
               <GroupSidebar
