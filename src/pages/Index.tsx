@@ -53,7 +53,7 @@ const Index = () => {
     clearChat,
     deleteChat,
   } = useRealtimeMessages(currentUserId);
-    usePresence(currentUserId);
+  usePresence(currentUserId);
 
   const { moments, postMoment, deleteMoment, recordView } = useMoments(currentUserId);
 
@@ -112,7 +112,6 @@ const Index = () => {
       syncPush(currentUserId);
       runAutoCleanup(currentUserId);
 
-       // Har baar check karega: jab tak permission granted na ho, user ko prompt dikhega
       if (typeof window !== "undefined" && "Notification" in window && Notification.permission !== "granted") {
         setShowPushPrompt(true);
       }
@@ -122,7 +121,6 @@ const Index = () => {
   const handleEnablePushNotification = async () => {
     if (!currentUserId) return;
 
-    // Agar Chrome Android me notifications pehle se blocked/dismissed hain
     if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "denied") {
       toast.error(
         "Chrome me Notifications Blocked hain! Unlock karne ke liye: 1) Address bar me 🔒 Lock icon tap karein 2) Permissions me jayein 3) Notifications ko Allow karke page refresh karein.",
@@ -198,25 +196,6 @@ const Index = () => {
     return () => subscription.unsubscribe();
   }, []);
 
-  // Active chat me naya message aate hi ya window focus hote hi turant mark as read karein
-  useEffect(() => {
-    if (!activeChatId) return;
-    const hasUnread = activeThread?.messages?.some(
-      (m) => m.sender_id === activeChatId && !m.read_at
-    );
-    if (hasUnread) {
-      markAsRead(activeChatId);
-    }
-  }, [activeChatId, activeThread?.messages, markAsRead]);
-
-  // Window/Tab par wapas aane par bhi active chat ko read mark karein
-  useEffect(() => {
-    const handleFocus = () => {
-      if (activeChatId) markAsRead(activeChatId);
-    };
-    window.addEventListener("focus", handleFocus);
-    return () => window.removeEventListener("focus", handleFocus);
-  }, [activeChatId, markAsRead]);
   const isStreamsSection = activeSection === "streams";
   const [extraProfile, setExtraProfile] = useState<import("@/hooks/useRealtimeMessages").DbProfile | null>(null);
 
@@ -233,7 +212,7 @@ const Index = () => {
       });
   }, [activeChatId, profiles, extraProfile?.user_id]);
 
-  // Build virtual thread for new chats
+  // Build virtual thread for new chats (PEHLE INITIALIZE HOGA)
   const activeThread = (() => {
     const existing = threads.find((t) => t.id === activeChatId);
     if (existing) return existing;
@@ -242,7 +221,6 @@ const Index = () => {
       profiles.find((p) => p.user_id === activeChatId) ||
       (extraProfile?.user_id === activeChatId ? extraProfile : undefined);
 
-    // Instant fallback profile — chat window bina delay ke turant open hogi
     const resolvedProfile = profile || {
       id: activeChatId,
       user_id: activeChatId,
@@ -264,6 +242,26 @@ const Index = () => {
       unreadCount: 0,
     } as import("@/hooks/useRealtimeMessages").ChatThread;
   })();
+
+  // Active chat me naya message aate hi ya window focus hote hi turant mark as read karein (SAFE AFTER INITIALIZATION)
+  useEffect(() => {
+    if (!activeChatId) return;
+    const hasUnread = activeThread?.messages?.some(
+      (m) => m.sender_id === activeChatId && !m.read_at
+    );
+    if (hasUnread) {
+      markAsRead(activeChatId);
+    }
+  }, [activeChatId, activeThread?.messages, markAsRead]);
+
+  // Window/Tab par wapas aane par bhi active chat ko read mark karein
+  useEffect(() => {
+    const handleFocus = () => {
+      if (activeChatId) markAsRead(activeChatId);
+    };
+    window.addEventListener("focus", handleFocus);
+    return () => window.removeEventListener("focus", handleFocus);
+  }, [activeChatId, markAsRead]);
   
   const activeGroup = groups.find((g) => g.id === activeGroupId) || null;
   const totalUnread = threads.reduce((sum, t) => sum + t.unreadCount, 0);
@@ -271,7 +269,6 @@ const Index = () => {
 
   const handleSendMessage = useCallback(
     (receiverId: string, text: string) => {
-      // WhatsApp Rule: Reply bhejte hi saamne wale ke unread messages ko turant read mark karein
       markAsRead(receiverId);
       sendMessage(receiverId, text);
     },
@@ -342,7 +339,7 @@ const Index = () => {
 
   const isMobileChatOpen = (!!activeChatId || !!activeGroupId) && isStreamsSection;
 
-return (
+  return (
     <ChatThemeProvider key={session.user.id} userId={session.user.id}>
       <NewFeatureSpotlight userId={session.user.id} />
       <div className="flex h-dvh min-h-0 w-full min-w-0 overflow-hidden bg-background">
@@ -424,7 +421,7 @@ return (
             isMobileChatOpen ? "hidden lg:block" : "block"
           }`}
         >
-         {/* Persistent Permissions Opt-in Banner - Reminds user on every visit until granted */}
+          {/* Persistent Permissions Opt-in Banner */}
           {showPushPrompt && (
             <div className="relative z-50 flex items-center justify-between border-b-2 border-[#0a0a0a] bg-[#FFF6B8] px-4 py-2.5 text-xs text-[#0a0a0a] shadow-sm">
               <div className="flex items-center gap-2">
@@ -495,7 +492,7 @@ return (
 
         {/* Right panel */}
         <div className={`h-full min-w-0 flex-1 ${isMobileChatOpen ? "block" : "hidden lg:block"}`}>
-           {isStreamsSection && activeGroupId && activeGroup ? (
+          {isStreamsSection && activeGroupId && activeGroup ? (
             <GroupChatWindow
               group={activeGroup}
               currentUserId={session.user.id}
@@ -514,7 +511,6 @@ return (
               onDeleteMessage={deleteGroupMessage}
             />
           ) : isStreamsSection && activeThread ? (
-
             <ChatWindow
               thread={activeThread}
               currentUserId={session.user.id}
