@@ -34,12 +34,28 @@ class AppErrorBoundary extends React.Component<AppErrorBoundaryProps, AppErrorBo
             <p className="mt-2 text-sm leading-6 text-[#4b4b46]">
               Page mein temporary dikkat aayi. Dobara kholkar dekhein. Is screen se aapke messages delete nahi hote.
             </p>
-            <button
+           <button
               type="button"
-              onClick={() => window.location.reload()}
-              className="mt-6 w-full rounded-xl border-2 border-[#0a0a0a] bg-[#FCE314] px-4 py-3 text-sm font-black shadow-[0_3px_0_0_#0a0a0a]"
+              onClick={async () => {
+                if (typeof window !== "undefined") {
+                  try {
+                    // Purane chunks aur service worker cache ko completely clear karein
+                    if ("caches" in window) {
+                      const keys = await caches.keys();
+                      await Promise.all(keys.map((k) => caches.delete(k)));
+                    }
+                    if ("serviceWorker" in navigator) {
+                      const regs = await navigator.serviceWorker.getRegistrations();
+                      await Promise.all(regs.map((r) => r.unregister()));
+                    }
+                  } catch {}
+                  // Cache-busting URL ke sath reload
+                  window.location.href = `/?reload=${Date.now()}`;
+                }
+              }}
+              className="mt-6 w-full rounded-xl border-2 border-[#0a0a0a] bg-[#FCE314] px-4 py-3 text-sm font-black shadow-[0_3px_0_0_#0a0a0a] hover:bg-[#ebd30e] active:translate-y-0.5 transition-all"
             >
-              Dobara kholen
+              Dobara kholen (Fresh Reload)
             </button>
             <a href="/" className="mt-4 inline-block text-sm font-bold underline underline-offset-4">
               Home par jayein
