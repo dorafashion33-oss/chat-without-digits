@@ -1,8 +1,7 @@
 import { 
   Lock, 
   Sparkles, 
-  MessageCircle, 
-  CircleDot, 
+  MessageSquarePlus, 
   Phone, 
   Compass, 
   Settings, 
@@ -13,8 +12,17 @@ import {
   Camera, 
   Zap, 
   Radio, 
-  SlidersHorizontal 
+  SlidersHorizontal,
+  Link as LinkIcon,
+  Monitor,
+  AtSign,
+  Users,
+  Eye,
+  Palette,
+  Bell,
+  Share2
 } from "lucide-react";
+import { toast } from "sonner";
 import BuzzLogoAnimation from "./BuzzLogoAnimation";
 import type { NavSection } from "./NavIconBar";
 
@@ -25,279 +33,522 @@ interface EmptyChatProps {
 }
 
 const EmptyChat = ({ section = "streams", username, onNavigate }: EmptyChatProps) => {
-  // ─── 1. MOMENTS (WhatsApp Status Style) ───
-  if (section === "moments") {
-    return (
-      <div className="flex h-full flex-col items-center justify-center bz-grid-paper px-6 animate-in fade-in duration-300">
-        <div className="bz-card max-w-lg p-8 text-center bg-white shadow-[0_8px_0_0_#0a0a0a]">
-          {/* Animated Status Ring Graphic */}
-          <div className="relative mx-auto mb-6 flex h-24 w-24 items-center justify-center">
-            <div className="absolute inset-0 rounded-full border-4 border-dashed border-[#FCE314] animate-[spin_12s_linear_infinite]" />
-            <div className="absolute inset-2 rounded-full border-2 border-[#0a0a0a] bg-[#FFF6B8] flex items-center justify-center shadow-inner">
-              <Camera className="h-8 w-8 text-[#0a0a0a]" />
-            </div>
-            <span className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#DCF4E4] text-xs shadow-[0_2px_0_0_#0a0a0a]">
-              ✨
-            </span>
-          </div>
 
-          <div className="inline-block rounded-lg border-2 border-[#0a0a0a] bg-[#FFF6B8] px-3 py-1 font-mono text-xs font-bold mb-3 shadow-[0_2px_0_0_#0a0a0a]">
-            24-HOUR STATUS UPDATES 📸
-          </div>
-
-          <h2 className="text-2xl font-black text-[#0a0a0a] tracking-tight">
-            Buzz <span className="bz-squig">Moments</span>
-          </h2>
-
-          <p className="mt-3 text-sm font-medium text-[#5b5b55] leading-relaxed">
-            Left sidebar se kisi bhi dost ke naam par click karein unke <strong>photos aur video status</strong> dekhne ke liye, ya apna naya Moment share karein.
-          </p>
-
-          <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-2 text-left">
-            <div className="rounded-xl border-2 border-[#0a0a0a] bg-[#FAF9F6] p-2.5 text-center shadow-[0_2px_0_0_#0a0a0a]">
-              <span className="text-lg">⏳</span>
-              <p className="text-[11px] font-bold text-[#0a0a0a] mt-1">24h Auto-Expiry</p>
-            </div>
-            <div className="rounded-xl border-2 border-[#0a0a0a] bg-[#FAF9F6] p-2.5 text-center shadow-[0_2px_0_0_#0a0a0a]">
-              <span className="text-lg">👁️</span>
-              <p className="text-[11px] font-bold text-[#0a0a0a] mt-1">Private Viewers</p>
-            </div>
-            <div className="rounded-xl border-2 border-[#0a0a0a] bg-[#FAF9F6] p-2.5 text-center shadow-[0_2px_0_0_#0a0a0a]">
-              <span className="text-lg">HD</span>
-              <p className="text-[11px] font-bold text-[#0a0a0a] mt-1">Photos & Videos</p>
-            </div>
-          </div>
-
-          <div className="mt-6 pt-5 border-t-2 border-[#0a0a0a]/15 flex items-center justify-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0a0a0a] bg-[#DCF4E4] px-3 py-1 text-xs font-bold text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a]">
-              <Lock className="h-3 w-3" /> Sirf aapke Buzz contacts ko dikhta hai
-            </span>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // ─── 2. CONNECT (WhatsApp Calls Style) ───
+  // ─── 1. CONNECT (Calls Section - 1:1 match with uploaded WhatsApp Web screenshot) ───
   if (section === "connect") {
     return (
-      <div className="flex h-full flex-col items-center justify-center bz-grid-paper px-6 animate-in fade-in duration-300">
-        <div className="bz-card max-w-lg p-8 text-center bg-white shadow-[0_8px_0_0_#0a0a0a]">
-          {/* Animated Call Illustration */}
-          <div className="relative mx-auto mb-6 flex h-24 w-24 items-center justify-center">
-            <div className="absolute inset-0 rounded-3xl border-2 border-[#0a0a0a] bg-[#DCF4E4] rotate-3 shadow-[0_4px_0_0_#0a0a0a]" />
-            <div className="relative flex h-20 w-20 items-center justify-center rounded-2xl border-2 border-[#0a0a0a] bg-white shadow-[0_2px_0_0_#0a0a0a]">
-              <Phone className="h-9 w-9 text-[#0a0a0a] animate-pulse" />
+      <div className="flex h-full flex-col items-center justify-center bz-grid-paper px-6 py-10 animate-in fade-in duration-300">
+        <div className="flex flex-col items-center text-center max-w-md w-full">
+          
+          {/* Centered Graphic Box (Matching laptop call illustration from screenshot) */}
+          <div className="relative mb-8 flex h-44 w-64 items-center justify-center rounded-3xl border-2 border-[#0a0a0a] bg-[#FFFBEA] p-4 shadow-[0_6px_0_0_#0a0a0a]">
+            {/* Tiranga Top Accent */}
+            <div className="absolute top-0 left-0 right-0 h-1.5 rounded-t-3xl bg-gradient-to-r from-[#FF9933] via-white to-[#138808]" />
+            
+            {/* Stylized Laptop Graphic */}
+            <div className="relative flex flex-col items-center">
+              {/* Screen */}
+              <div className="relative h-24 w-40 rounded-xl border-2 border-[#0a0a0a] bg-white p-2 shadow-inner flex flex-col justify-between overflow-hidden">
+                <div className="flex items-center justify-between border-b border-[#0a0a0a]/10 pb-1">
+                  <div className="flex gap-1">
+                    <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-yellow-400" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-green-400" />
+                  </div>
+                  <span className="text-[9px] font-mono font-bold text-[#0a0a0a]/60">BUZZ HD</span>
+                </div>
+                {/* Active Call Bubble */}
+                <div className="flex items-center justify-center gap-2 py-1">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#128C7E] text-white shadow">
+                    <Phone className="h-4 w-4 animate-pulse" />
+                  </div>
+                  <div className="text-left">
+                    <div className="h-2 w-12 rounded bg-[#0a0a0a]/20" />
+                    <div className="h-1.5 w-8 rounded bg-[#128C7E]/40 mt-1" />
+                  </div>
+                </div>
+                <div className="text-[8px] font-mono text-center text-[#5b5b55]">48kHz Opus Audio</div>
+              </div>
+              {/* Laptop Base */}
+              <div className="h-2.5 w-48 rounded-b-lg border-2 border-t-0 border-[#0a0a0a] bg-[#FCE314] shadow-[0_2px_0_0_#0a0a0a]" />
             </div>
-            <span className="absolute -top-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#FCE314] text-xs shadow-[0_2px_0_0_#0a0a0a]">
+
+            {/* Glowing Corner Badge */}
+            <span className="absolute -top-2 -right-2 flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#22c55e] text-white text-xs font-black shadow-[0_2px_0_0_#0a0a0a]">
               ⚡
             </span>
           </div>
 
-          <div className="inline-block rounded-lg border-2 border-[#0a0a0a] bg-[#DCF4E4] px-3 py-1 font-mono text-xs font-bold mb-3 shadow-[0_2px_0_0_#0a0a0a]">
-            CRYSTAL CLEAR HD CALLS 📞
-          </div>
-
+          {/* Heading */}
           <h2 className="text-2xl font-black text-[#0a0a0a] tracking-tight">
-            Buzz <span className="bz-squig">Connect</span>
+            Voice and video calling
           </h2>
 
-          <p className="mt-3 text-sm font-medium text-[#5b5b55] leading-relaxed">
-            Bina phone number ke seedha desktop se <strong>free high-quality voice aur video calls</strong> karein. Left panel se contact select karein ya call history dekhein.
+          {/* Subtitle */}
+          <p className="mt-2.5 text-sm font-medium text-[#5b5b55] leading-relaxed max-w-sm">
+            Bina mobile number ke desktop se crystal-clear HD voice, video calls aur screen share karein.
           </p>
 
-          <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-2 text-left">
-            <div className="rounded-xl border-2 border-[#0a0a0a] bg-[#FAF9F6] p-2.5 text-center shadow-[0_2px_0_0_#0a0a0a]">
-              <Zap className="h-5 w-5 mx-auto text-amber-500" />
-              <p className="text-[11px] font-bold text-[#0a0a0a] mt-1">48kHz HD Audio</p>
+          {/* 3 Gol Action Buttons (Exact WhatsApp Web style) */}
+          <div className="mt-8 flex items-center justify-center gap-8">
+            {/* Button 1: Start call */}
+            <div className="flex flex-col items-center gap-2 group">
+              <button
+                type="button"
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent("buzz:focus-search"));
+                  toast.info("Left sidebar se user chunein call shuru karne ke liye 📞");
+                }}
+                className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#128C7E] text-white shadow-[0_4px_0_0_#0a0a0a] hover:bg-[#0e7065] active:translate-y-0.5 active:shadow-[0_1px_0_0_#0a0a0a] transition-all"
+                title="Start call"
+              >
+                <Video className="h-6 w-6" />
+              </button>
+              <span className="text-xs font-bold text-[#0a0a0a]">Start call</span>
             </div>
-            <div className="rounded-xl border-2 border-[#0a0a0a] bg-[#FAF9F6] p-2.5 text-center shadow-[0_2px_0_0_#0a0a0a]">
-              <Video className="h-5 w-5 mx-auto text-blue-600" />
-              <p className="text-[11px] font-bold text-[#0a0a0a] mt-1">Screen Share</p>
+
+            {/* Button 2: Screen share */}
+            <div className="flex flex-col items-center gap-2 group">
+              <button
+                type="button"
+                onClick={() => {
+                  toast.info("Screen Share live call ke dauran upar toolbar se trigger hota hai 🖥️");
+                }}
+                className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#FCE314] text-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a] hover:bg-[#ebd30e] active:translate-y-0.5 active:shadow-[0_1px_0_0_#0a0a0a] transition-all"
+                title="Screen share"
+              >
+                <Monitor className="h-6 w-6" />
+              </button>
+              <span className="text-xs font-bold text-[#0a0a0a]">Screen share</span>
             </div>
-            <div className="rounded-xl border-2 border-[#0a0a0a] bg-[#FAF9F6] p-2.5 text-center shadow-[0_2px_0_0_#0a0a0a]">
-              <ShieldCheck className="h-5 w-5 mx-auto text-emerald-600" />
-              <p className="text-[11px] font-bold text-[#0a0a0a] mt-1">P2P Encrypted</p>
+
+            {/* Button 3: Call link */}
+            <div className="flex flex-col items-center gap-2 group">
+              <button
+                type="button"
+                onClick={() => {
+                  if (username) {
+                    navigator.clipboard.writeText(`https://buzzofficial.vercel.app/c/${username}`);
+                    toast.success("Aapka direct call/chat link copy ho gaya! 📋");
+                  } else {
+                    toast.info("Call shuru karne ke liye apna username profile share karein");
+                  }
+                }}
+                className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-white text-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a] hover:bg-gray-50 active:translate-y-0.5 active:shadow-[0_1px_0_0_#0a0a0a] transition-all"
+                title="New call link"
+              >
+                <LinkIcon className="h-6 w-6" />
+              </button>
+              <span className="text-xs font-bold text-[#0a0a0a]">New call link</span>
             </div>
           </div>
 
-          <div className="mt-6 pt-5 border-t-2 border-[#0a0a0a]/15 flex items-center justify-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0a0a0a] bg-[#FFF6B8] px-3 py-1 text-xs font-bold text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a]">
-              <Lock className="h-3 w-3" /> End-to-end encrypted WebRTC calling
-            </span>
+          {/* Bottom Footer Lock Badge */}
+          <div className="mt-12 flex items-center justify-center gap-2 text-xs font-medium text-[#71716b]">
+            <Lock className="h-3.5 w-3.5" />
+            <span>Your personal calls are end-to-end encrypted</span>
           </div>
+
         </div>
       </div>
     );
   }
 
-  // ─── 3. DISCOVER (WhatsApp Channels & Global Explore Style) ───
+  // ─── 2. MOMENTS (Status Updates Section) ───
+  if (section === "moments") {
+    return (
+      <div className="flex h-full flex-col items-center justify-center bz-grid-paper px-6 py-10 animate-in fade-in duration-300">
+        <div className="flex flex-col items-center text-center max-w-md w-full">
+          
+          {/* Centered Graphic Box */}
+          <div className="relative mb-8 flex h-44 w-64 items-center justify-center rounded-3xl border-2 border-[#0a0a0a] bg-[#FFFBEA] p-4 shadow-[0_6px_0_0_#0a0a0a]">
+            <div className="absolute top-0 left-0 right-0 h-1.5 rounded-t-3xl bg-gradient-to-r from-[#FF9933] via-white to-[#138808]" />
+            
+            <div className="relative flex h-24 w-24 items-center justify-center">
+              <div className="absolute inset-0 rounded-full border-4 border-dashed border-[#FCE314] animate-[spin_12s_linear_infinite]" />
+              <div className="absolute inset-2 rounded-full border-2 border-[#0a0a0a] bg-[#FFF6B8] flex items-center justify-center shadow-inner">
+                <Camera className="h-9 w-9 text-[#0a0a0a]" />
+              </div>
+            </div>
+
+            <span className="absolute -top-2 -right-2 flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#FCE314] text-[#0a0a0a] text-xs font-black shadow-[0_2px_0_0_#0a0a0a]">
+              24h
+            </span>
+          </div>
+
+          <h2 className="text-2xl font-black text-[#0a0a0a] tracking-tight">
+            Buzz Moments & Status
+          </h2>
+
+          <p className="mt-2.5 text-sm font-medium text-[#5b5b55] leading-relaxed max-w-sm">
+            24 ghante ke liye photos aur videos share karein. Sirf aapke Buzz contacts hi dekh sakte hain.
+          </p>
+
+          {/* 3 Action Buttons */}
+          <div className="mt-8 flex items-center justify-center gap-8">
+            <div className="flex flex-col items-center gap-2 group">
+              <button
+                type="button"
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent("buzz:open-moment-editor"));
+                }}
+                className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#128C7E] text-white shadow-[0_4px_0_0_#0a0a0a] hover:bg-[#0e7065] active:translate-y-0.5 transition-all"
+                title="Post new moment"
+              >
+                <Camera className="h-6 w-6" />
+              </button>
+              <span className="text-xs font-bold text-[#0a0a0a]">New moment</span>
+            </div>
+
+            <div className="flex flex-col items-center gap-2 group">
+              <button
+                type="button"
+                onClick={() => onNavigate?.("moments")}
+                className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#FCE314] text-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a] hover:bg-[#ebd30e] active:translate-y-0.5 transition-all"
+                title="View my status"
+              >
+                <Eye className="h-6 w-6" />
+              </button>
+              <span className="text-xs font-bold text-[#0a0a0a]">My status</span>
+            </div>
+
+            <div className="flex flex-col items-center gap-2 group">
+              <button
+                type="button"
+                onClick={() => {
+                  toast.success("Status Privacy: Sirf aapke connected contacts ko dikhta hai 🔒");
+                }}
+                className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-white text-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a] hover:bg-gray-50 active:translate-y-0.5 transition-all"
+                title="Privacy settings"
+              >
+                <ShieldCheck className="h-6 w-6" />
+              </button>
+              <span className="text-xs font-bold text-[#0a0a0a]">Privacy</span>
+            </div>
+          </div>
+
+          <div className="mt-12 flex items-center justify-center gap-2 text-xs font-medium text-[#71716b]">
+            <Lock className="h-3.5 w-3.5" />
+            <span>Moments disappear automatically after 24 hours</span>
+          </div>
+
+        </div>
+      </div>
+    );
+  }
+
+  // ─── 3. DISCOVER (Channels & Explore Section) ───
   if (section === "discover") {
     return (
-      <div className="flex h-full flex-col items-center justify-center bz-grid-paper px-6 animate-in fade-in duration-300">
-        <div className="bz-card max-w-lg p-8 text-center bg-white shadow-[0_8px_0_0_#0a0a0a]">
-          {/* Compass / Radar Graphic */}
-          <div className="relative mx-auto mb-6 flex h-24 w-24 items-center justify-center">
-            <div className="absolute inset-0 rounded-full border-2 border-[#0a0a0a] bg-[#FCE314] -rotate-6 shadow-[0_4px_0_0_#0a0a0a]" />
-            <div className="relative flex h-20 w-20 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-white shadow-[0_2px_0_0_#0a0a0a]">
-              <Compass className="h-9 w-9 text-[#0a0a0a] animate-[spin_10s_ease-in-out_infinite]" />
+      <div className="flex h-full flex-col items-center justify-center bz-grid-paper px-6 py-10 animate-in fade-in duration-300">
+        <div className="flex flex-col items-center text-center max-w-md w-full">
+          
+          <div className="relative mb-8 flex h-44 w-64 items-center justify-center rounded-3xl border-2 border-[#0a0a0a] bg-[#FFFBEA] p-4 shadow-[0_6px_0_0_#0a0a0a]">
+            <div className="absolute top-0 left-0 right-0 h-1.5 rounded-t-3xl bg-gradient-to-r from-[#FF9933] via-white to-[#138808]" />
+            
+            <div className="relative flex h-24 w-24 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-white shadow-[0_2px_0_0_#0a0a0a]">
+              <Compass className="h-12 w-12 text-[#0a0a0a] animate-[spin_10s_ease-in-out_infinite]" />
             </div>
-            <span className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#DCF4E4] text-xs shadow-[0_2px_0_0_#0a0a0a]">
+
+            <span className="absolute -top-2 -right-2 flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#DCF4E4] text-xs font-black shadow-[0_2px_0_0_#0a0a0a]">
               🇮🇳
             </span>
           </div>
 
-          <div className="inline-block rounded-lg border-2 border-[#0a0a0a] bg-[#FFF6B8] px-3 py-1 font-mono text-xs font-bold mb-3 shadow-[0_2px_0_0_#0a0a0a]">
-            GLOBAL EXPLORE & CHANNELS 🧭
-          </div>
-
           <h2 className="text-2xl font-black text-[#0a0a0a] tracking-tight">
-            Discover <span className="bz-squig">People & Circles</span>
+            Discover People & Circles
           </h2>
 
-          <p className="mt-3 text-sm font-medium text-[#5b5b55] leading-relaxed">
-            Kisi bhi Buzz user ko unke <strong>@username</strong> se search karein ya naye groups aur community channels join karein — bina apna mobile number share kiye.
+          <p className="mt-2.5 text-sm font-medium text-[#5b5b55] leading-relaxed max-w-sm">
+            Kisi bhi Buzz user ko unke unique @username se dhoondhein ya community circles explore karein.
           </p>
 
-          <div className="mt-5 p-3 rounded-xl border-2 border-[#0a0a0a] bg-[#FAF9F6] text-xs font-medium text-[#3b3b35] text-left shadow-[0_2px_0_0_#0a0a0a]">
-            💡 <strong>Pro-Tip:</strong> Search bar mein seedha <code className="bg-[#FFF6B8] px-1.5 py-0.5 rounded border border-[#0a0a0a] font-bold">@handle</code> likhein taaki exact profile turant mil jaye.
+          <div className="mt-8 flex items-center justify-center gap-8">
+            <div className="flex flex-col items-center gap-2 group">
+              <button
+                type="button"
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent("buzz:focus-search"));
+                  toast.info("Search bar mein @handle likhein 🔍");
+                }}
+                className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#128C7E] text-white shadow-[0_4px_0_0_#0a0a0a] hover:bg-[#0e7065] active:translate-y-0.5 transition-all"
+                title="Search @handle"
+              >
+                <AtSign className="h-6 w-6" />
+              </button>
+              <span className="text-xs font-bold text-[#0a0a0a]">Search @handle</span>
+            </div>
+
+            <div className="flex flex-col items-center gap-2 group">
+              <button
+                type="button"
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent("buzz:open-new-group"));
+                }}
+                className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#FCE314] text-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a] hover:bg-[#ebd30e] active:translate-y-0.5 transition-all"
+                title="Create or explore groups"
+              >
+                <Users className="h-6 w-6" />
+              </button>
+              <span className="text-xs font-bold text-[#0a0a0a]">New group</span>
+            </div>
+
+            <div className="flex flex-col items-center gap-2 group">
+              <button
+                type="button"
+                onClick={() => {
+                  toast.info("Buzz Channels 25 March 2027 Official Launch par aayenge! 🚀");
+                }}
+                className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-white text-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a] hover:bg-gray-50 active:translate-y-0.5 transition-all"
+                title="Channels"
+              >
+                <Radio className="h-6 w-6" />
+              </button>
+              <span className="text-xs font-bold text-[#0a0a0a]">Channels</span>
+            </div>
           </div>
 
-          <div className="mt-6 pt-5 border-t-2 border-[#0a0a0a]/15 flex items-center justify-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0a0a0a] bg-[#DCF4E4] px-3 py-1 text-xs font-bold text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a]">
-              <Lock className="h-3 w-3" /> Zero phone number disclosure
-            </span>
+          <div className="mt-12 flex items-center justify-center gap-2 text-xs font-medium text-[#71716b]">
+            <Lock className="h-3.5 w-3.5" />
+            <span>Zero phone number disclosure across all searches</span>
           </div>
+
         </div>
       </div>
     );
   }
 
-  // ─── 4. SETTINGS (Preferences & Security Style) ───
+  // ─── 4. SETTINGS (Preferences & Security Section) ───
   if (section === "settings") {
     return (
-      <div className="flex h-full flex-col items-center justify-center bz-grid-paper px-6 animate-in fade-in duration-300">
-        <div className="bz-card max-w-lg p-8 text-center bg-white shadow-[0_8px_0_0_#0a0a0a]">
-          {/* Settings Illustration */}
-          <div className="relative mx-auto mb-6 flex h-24 w-24 items-center justify-center">
-            <div className="absolute inset-0 rounded-2xl border-2 border-[#0a0a0a] bg-[#FAF9F6] rotate-6 shadow-[0_4px_0_0_#0a0a0a]" />
-            <div className="relative flex h-20 w-20 items-center justify-center rounded-2xl border-2 border-[#0a0a0a] bg-[#FFF6B8] shadow-[0_2px_0_0_#0a0a0a]">
-              <SlidersHorizontal className="h-9 w-9 text-[#0a0a0a]" />
+      <div className="flex h-full flex-col items-center justify-center bz-grid-paper px-6 py-10 animate-in fade-in duration-300">
+        <div className="flex flex-col items-center text-center max-w-md w-full">
+          
+          <div className="relative mb-8 flex h-44 w-64 items-center justify-center rounded-3xl border-2 border-[#0a0a0a] bg-[#FFFBEA] p-4 shadow-[0_6px_0_0_#0a0a0a]">
+            <div className="absolute top-0 left-0 right-0 h-1.5 rounded-t-3xl bg-gradient-to-r from-[#FF9933] via-white to-[#138808]" />
+            
+            <div className="relative flex h-24 w-24 items-center justify-center rounded-3xl border-2 border-[#0a0a0a] bg-white shadow-[0_2px_0_0_#0a0a0a]">
+              <SlidersHorizontal className="h-12 w-12 text-[#0a0a0a]" />
             </div>
-            <span className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#0a0a0a] text-white text-xs shadow-[0_2px_0_0_#0a0a0a]">
+
+            <span className="absolute -top-2 -right-2 flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#0a0a0a] text-white text-xs font-black shadow-[0_2px_0_0_#0a0a0a]">
               ⚙️
             </span>
           </div>
 
-          <div className="inline-block rounded-lg border-2 border-[#0a0a0a] bg-[#FFF6B8] px-3 py-1 font-mono text-xs font-bold mb-3 shadow-[0_2px_0_0_#0a0a0a]">
-            PREFERENCES & SECURITY ⚙️
-          </div>
-
           <h2 className="text-2xl font-black text-[#0a0a0a] tracking-tight">
-            Buzz <span className="bz-squig">Settings</span>
+            Preferences & Security
           </h2>
 
-          <p className="mt-3 text-sm font-medium text-[#5b5b55] leading-relaxed">
-            Left panel se apne chat wallpapers, <strong>Secret Vault PIN lock</strong>, background calling ringtones, aur linked devices ko personalize karein.
+          <p className="mt-2.5 text-sm font-medium text-[#5b5b55] leading-relaxed max-w-sm">
+            Chat wallpapers, Secret Vault PIN lock, background alerts aur linked devices ko personalize karein.
           </p>
 
-          <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-2 text-left">
-            <div className="rounded-xl border-2 border-[#0a0a0a] bg-[#FAF9F6] p-2.5 text-center shadow-[0_2px_0_0_#0a0a0a]">
-              <span className="text-lg">🔐</span>
-              <p className="text-[11px] font-bold text-[#0a0a0a] mt-1">App Lock & PIN</p>
+          <div className="mt-8 flex items-center justify-center gap-8">
+            <div className="flex flex-col items-center gap-2 group">
+              <button
+                type="button"
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent("buzz:open-vault-dialog"));
+                }}
+                className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#128C7E] text-white shadow-[0_4px_0_0_#0a0a0a] hover:bg-[#0e7065] active:translate-y-0.5 transition-all"
+                title="Vault PIN"
+              >
+                <Lock className="h-6 w-6" />
+              </button>
+              <span className="text-xs font-bold text-[#0a0a0a]">Vault PIN</span>
             </div>
-            <div className="rounded-xl border-2 border-[#0a0a0a] bg-[#FAF9F6] p-2.5 text-center shadow-[0_2px_0_0_#0a0a0a]">
-              <span className="text-lg">🎨</span>
-              <p className="text-[11px] font-bold text-[#0a0a0a] mt-1">Chat Themes</p>
+
+            <div className="flex flex-col items-center gap-2 group">
+              <button
+                type="button"
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent("buzz:open-chat-themes"));
+                }}
+                className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#FCE314] text-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a] hover:bg-[#ebd30e] active:translate-y-0.5 transition-all"
+                title="Chat themes"
+              >
+                <Palette className="h-6 w-6" />
+              </button>
+              <span className="text-xs font-bold text-[#0a0a0a]">Chat theme</span>
             </div>
-            <div className="rounded-xl border-2 border-[#0a0a0a] bg-[#FAF9F6] p-2.5 text-center shadow-[0_2px_0_0_#0a0a0a]">
-              <span className="text-lg">🔔</span>
-              <p className="text-[11px] font-bold text-[#0a0a0a] mt-1">Call Alerts</p>
+
+            <div className="flex flex-col items-center gap-2 group">
+              <button
+                type="button"
+                onClick={() => onNavigate?.("settings")}
+                className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-white text-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a] hover:bg-gray-50 active:translate-y-0.5 transition-all"
+                title="Alerts and notifications"
+              >
+                <Bell className="h-6 w-6" />
+              </button>
+              <span className="text-xs font-bold text-[#0a0a0a]">Alerts</span>
             </div>
           </div>
 
-          <div className="mt-6 pt-5 border-t-2 border-[#0a0a0a]/15 flex items-center justify-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0a0a0a] bg-[#DCF4E4] px-3 py-1 text-xs font-bold text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a]">
-              <ShieldCheck className="h-3 w-3" /> All security keys stay strictly on your device
-            </span>
+          <div className="mt-12 flex items-center justify-center gap-2 text-xs font-medium text-[#71716b]">
+            <Lock className="h-3.5 w-3.5" />
+            <span>All encryption keys stay strictly on your local browser</span>
           </div>
+
         </div>
       </div>
     );
   }
 
-  // ─── 5. PROFILE (Your Buzz ID & QR Code Style) ───
+  // ─── 5. PROFILE (Your Buzz Identity Section) ───
   if (section === "profile") {
     return (
-      <div className="flex h-full flex-col items-center justify-center bz-grid-paper px-6 animate-in fade-in duration-300">
-        <div className="bz-card max-w-lg p-8 text-center bg-white shadow-[0_8px_0_0_#0a0a0a]">
-          {/* Profile Badge Graphic */}
-          <div className="relative mx-auto mb-6 flex h-24 w-24 items-center justify-center">
-            <div className="absolute inset-0 rounded-full border-2 border-[#0a0a0a] bg-[#DCF4E4] shadow-[0_4px_0_0_#0a0a0a]" />
-            <div className="relative flex h-20 w-20 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-white shadow-[0_2px_0_0_#0a0a0a]">
-              <User className="h-9 w-9 text-[#0a0a0a]" />
+      <div className="flex h-full flex-col items-center justify-center bz-grid-paper px-6 py-10 animate-in fade-in duration-300">
+        <div className="flex flex-col items-center text-center max-w-md w-full">
+          
+          <div className="relative mb-8 flex h-44 w-64 items-center justify-center rounded-3xl border-2 border-[#0a0a0a] bg-[#FFFBEA] p-4 shadow-[0_6px_0_0_#0a0a0a]">
+            <div className="absolute top-0 left-0 right-0 h-1.5 rounded-t-3xl bg-gradient-to-r from-[#FF9933] via-white to-[#138808]" />
+            
+            <div className="relative flex h-24 w-24 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-white shadow-[0_2px_0_0_#0a0a0a]">
+              <User className="h-12 w-12 text-[#0a0a0a]" />
             </div>
-            <span className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#FCE314] text-xs shadow-[0_2px_0_0_#0a0a0a]">
+
+            <span className="absolute -top-2 -right-2 flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#FCE314] text-[#0a0a0a] text-xs font-black shadow-[0_2px_0_0_#0a0a0a]">
               🪪
             </span>
           </div>
 
-          <div className="inline-block rounded-lg border-2 border-[#0a0a0a] bg-[#FFF6B8] px-3 py-1 font-mono text-xs font-bold mb-3 shadow-[0_2px_0_0_#0a0a0a]">
-            BUZZ IDENTITY CARD 🪪
-          </div>
-
           <h2 className="text-2xl font-black text-[#0a0a0a] tracking-tight">
-            @{username || "your_handle"} <span className="bz-squig">Profile</span>
+            @{username || "your_handle"} Profile
           </h2>
 
-          <p className="mt-3 text-sm font-medium text-[#5b5b55] leading-relaxed">
-            Left side se apna avatar update karein, bio likhein aur apna <strong>Personal Scan-to-Chat QR code</strong> download karein taaki dost seedha chat shuru kar sakein.
+          <p className="mt-2.5 text-sm font-medium text-[#5b5b55] leading-relaxed max-w-sm">
+            Aapka unique @username hi aapki pehchan hai. Direct chat ke liye apna personal QR code share karein.
           </p>
 
-          <div className="mt-5 p-3 rounded-xl border-2 border-[#0a0a0a] bg-[#FAF9F6] text-xs font-medium text-[#3b3b35] text-left shadow-[0_2px_0_0_#0a0a0a] flex items-center gap-3">
-            <QrCode className="h-8 w-8 text-[#0a0a0a] shrink-0" />
-            <div>
-              <p className="font-bold text-[#0a0a0a]">Direct Scan-to-Chat QR</p>
-              <p className="text-[11px] text-[#5b5b55]">Koi bhi camera se scan karke bina number ke aapse jud sakta hai.</p>
+          <div className="mt-8 flex items-center justify-center gap-8">
+            <div className="flex flex-col items-center gap-2 group">
+              <button
+                type="button"
+                onClick={() => onNavigate?.("profile")}
+                className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#128C7E] text-white shadow-[0_4px_0_0_#0a0a0a] hover:bg-[#0e7065] active:translate-y-0.5 transition-all"
+                title="View My QR"
+              >
+                <QrCode className="h-6 w-6" />
+              </button>
+              <span className="text-xs font-bold text-[#0a0a0a]">My QR code</span>
+            </div>
+
+            <div className="flex flex-col items-center gap-2 group">
+              <button
+                type="button"
+                onClick={() => {
+                  if (username) {
+                    navigator.clipboard.writeText(`https://buzzofficial.vercel.app/c/${username}`);
+                    toast.success("Profile link copied! Doston ke sath share karein 🔗");
+                  } else {
+                    toast.info("Profile link generate ho raha hai...");
+                  }
+                }}
+                className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#FCE314] text-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a] hover:bg-[#ebd30e] active:translate-y-0.5 transition-all"
+                title="Share handle"
+              >
+                <Share2 className="h-6 w-6" />
+              </button>
+              <span className="text-xs font-bold text-[#0a0a0a]">Share handle</span>
+            </div>
+
+            <div className="flex flex-col items-center gap-2 group">
+              <button
+                type="button"
+                onClick={() => onNavigate?.("profile")}
+                className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-white text-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a] hover:bg-gray-50 active:translate-y-0.5 transition-all"
+                title="Edit profile"
+              >
+                <User className="h-6 w-6" />
+              </button>
+              <span className="text-xs font-bold text-[#0a0a0a]">Edit profile</span>
             </div>
           </div>
 
-          <div className="mt-6 pt-5 border-t-2 border-[#0a0a0a]/15 flex items-center justify-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0a0a0a] bg-[#DCF4E4] px-3 py-1 text-xs font-bold text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a]">
-              🇮🇳 Official Buzz User Identity
-            </span>
+          <div className="mt-12 flex items-center justify-center gap-2 text-xs font-medium text-[#71716b]">
+            <Lock className="h-3.5 w-3.5" />
+            <span>Official Buzz Identity • Made with pride in India 🇮🇳</span>
           </div>
+
         </div>
       </div>
     );
   }
 
-  // ─── 6. STREAMS / DEFAULT (WhatsApp Web Chats Style) ───
+  // ─── 6. STREAMS / DEFAULT (Chats Section) ───
   return (
-    <div className="flex h-full flex-col items-center justify-center bz-grid-paper px-6 animate-in fade-in duration-300">
-      <div className="bz-card max-w-md p-8 text-center bg-white shadow-[0_8px_0_0_#0a0a0a]">
-        {/* Animated Brand Logo */}
-        <div className="flex justify-center mb-5">
+    <div className="flex h-full flex-col items-center justify-center bz-grid-paper px-6 py-10 animate-in fade-in duration-300">
+      <div className="flex flex-col items-center text-center max-w-md w-full">
+        
+        {/* Animated Brand Logo Graphic Box */}
+        <div className="relative mb-8 flex h-44 w-64 items-center justify-center rounded-3xl border-2 border-[#0a0a0a] bg-[#FFFBEA] p-4 shadow-[0_6px_0_0_#0a0a0a]">
+          <div className="absolute top-0 left-0 right-0 h-1.5 rounded-t-3xl bg-gradient-to-r from-[#FF9933] via-white to-[#138808]" />
           <BuzzLogoAnimation size="xl" showAura={true} />
-        </div>
-
-        <div className="inline-block rounded-lg border-2 border-[#0a0a0a] bg-[#FFF6B8] px-3 py-1 font-mono text-xs font-bold mb-3 shadow-[0_2px_0_0_#0a0a0a]">
-          CHAT WITHOUT DIGITS 🇮🇳
+          <span className="absolute -top-2 -right-2 flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#FCE314] text-xs font-black shadow-[0_2px_0_0_#0a0a0a]">
+            🇮🇳
+          </span>
         </div>
 
         <h2 className="text-2xl font-black text-[#0a0a0a] tracking-tight">
-          Welcome to <span className="bz-squig">Buzz Web</span>
+          Buzz Web for Desktop
         </h2>
 
-        <p className="mt-3 text-sm font-medium text-[#5b5b55] leading-relaxed">
-          Chat karne ke liye left sidebar se kisi conversation ko chunein, ya doston ko unke <strong>@username</strong> se search karke nayi chat shuru karein.
+        <p className="mt-2.5 text-sm font-medium text-[#5b5b55] leading-relaxed max-w-sm">
+          Phone number disclosure ke bina end-to-end encrypted messaging karein. Kisi conversation ko select karein ya nayi chat shuru karein.
         </p>
 
-        <div className="mt-6 pt-5 border-t-2 border-[#0a0a0a]/15 flex items-center justify-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0a0a0a] bg-[#DCF4E4] px-3 py-1 text-xs font-bold text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a]">
-            <Lock className="h-3 w-3" /> End-to-end encrypted
-          </span>
+        {/* 3 Gol Action Buttons */}
+        <div className="mt-8 flex items-center justify-center gap-8">
+          <div className="flex flex-col items-center gap-2 group">
+            <button
+              type="button"
+              onClick={() => {
+                window.dispatchEvent(new CustomEvent("buzz:open-new-chat"));
+              }}
+              className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#128C7E] text-white shadow-[0_4px_0_0_#0a0a0a] hover:bg-[#0e7065] active:translate-y-0.5 transition-all"
+              title="New direct chat"
+            >
+              <MessageSquarePlus className="h-6 w-6" />
+            </button>
+            <span className="text-xs font-bold text-[#0a0a0a]">New chat</span>
+          </div>
+
+          <div className="flex flex-col items-center gap-2 group">
+            <button
+              type="button"
+              onClick={() => {
+                window.dispatchEvent(new CustomEvent("buzz:open-new-group"));
+              }}
+              className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#FCE314] text-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a] hover:bg-[#ebd30e] active:translate-y-0.5 transition-all"
+              title="Create group"
+            >
+              <Users className="h-6 w-6" />
+            </button>
+            <span className="text-xs font-bold text-[#0a0a0a]">New group</span>
+          </div>
+
+          <div className="flex flex-col items-center gap-2 group">
+            <button
+              type="button"
+              onClick={() => {
+                window.dispatchEvent(new CustomEvent("buzz:open-qr-scanner"));
+              }}
+              className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-white text-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a] hover:bg-gray-50 active:translate-y-0.5 transition-all"
+              title="Scan QR to chat"
+            >
+              <QrCode className="h-6 w-6" />
+            </button>
+            <span className="text-xs font-bold text-[#0a0a0a]">Scan QR</span>
+          </div>
         </div>
+
+        <div className="mt-12 flex items-center justify-center gap-2 text-xs font-medium text-[#71716b]">
+          <Lock className="h-3.5 w-3.5" />
+          <span>Your personal messages are end-to-end encrypted</span>
+        </div>
+
       </div>
     </div>
   );
