@@ -27,6 +27,9 @@ const writeOutbox = (uid: string, items: OutboxItem[]) => {
   try { localStorage.setItem(outboxKey(uid), JSON.stringify(items)); } catch { /* quota */ }
 };
 
+// Typing indicator timeouts map (prevents flickering)
+const typingTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
 export function useRealtimeMessages(currentUserId: string | undefined) {
   const [threads, setThreads] = useState<ChatThread[]>([]);
   const [profiles, setProfiles] = useState<DbProfile[]>([]);
@@ -41,7 +44,7 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
       for (const msg of messages) {
         const otherId = msg.sender_id === currentUserId ? msg.receiver_id : msg.sender_id;
         
-                // Agar user ne chat clear kar di hai, toh purane messages ko render na karein
+        // Agar user ne chat clear kar di hai, toh purane messages ko render na karein
         const clearedKey = `buzz:cleared-at:${currentUserId}:${otherId}`;
         const clearedAt = typeof localStorage !== "undefined" ? localStorage.getItem(clearedKey) : null;
         if (clearedAt && new Date(msg.created_at).getTime() <= new Date(clearedAt).getTime()) {
@@ -113,7 +116,7 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
       .or(`sender_id.eq.${currentUserId},receiver_id.eq.${currentUserId}`)
       .order("created_at", { ascending: true });
 
-        // Scalability Fix: Sirf un users ke profiles maango jinse conversation hui hai ya limit 50
+    // Scalability Fix: Sirf un users ke profiles maango jinse conversation hui hai ya limit 50
     const contactIds = new Set<string>();
     for (const msg of localMessages) {
       contactIds.add(msg.sender_id === currentUserId ? msg.receiver_id : msg.sender_id);
@@ -179,7 +182,7 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
 
     fetchMessages();
 
-        // Scalability Fix: Channel ko user-scoped banaya aur filter lagaya taaki dusro ke message par fetch na ho
+    // Scalability Fix: Channel ko user-scoped banaya aur filter lagaya taaki dusro ke message par fetch na ho
     const channel = supabase
       .channel(`messages-${currentUserId}`)
       .on(
@@ -363,7 +366,7 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
     return () => window.removeEventListener("online", flush);
   }, [currentUserId, fetchMessages]);
 
-    const deleteMessage = useCallback(
+  const deleteMessage = useCallback(
     (messageId: string, mode: "for_me" | "for_everyone" = "for_everyone") => {
       if (!currentUserId) return;
 
@@ -425,7 +428,7 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
     [currentUserId]
   );
 
-   const markAsRead = useCallback(
+  const markAsRead = useCallback(
     async (senderId: string) => {
       if (!currentUserId) return;
       const readTimestamp = new Date().toISOString();
@@ -456,6 +459,9 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
           .is("read_at", null);
       } catch {}
 
+      // 👻 Ghost Mode Check: agar Ghost Mode on hai toh saamne wale ko read receipt (Blue Tick) broadcast mat bhejo!
+      if (typeof localStorage !== "undefined" && localStorage.getItem("buzz:ghost_mode") === "true") return;
+
       // 3. Sender ko 0ms instant broadcast bhejein taaki uski screen par turant Blue Double Tick dikhe
       try {
         await supabase.channel("typing-indicators").send({
@@ -467,10 +473,14 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
     },
     [currentUserId]
   );
-  
-     const sendTyping = useCallback(
+
+  const sendTyping = useCallback(
     async (receiverId: string) => {
       if (!currentUserId) return;
+
+      // 👻 Ghost Mode Check: agar Ghost Mode on hai toh typing broadcast mat bhejo!
+      if (typeof localStorage !== "undefined" && localStorage.getItem("buzz:ghost_mode") === "true") return;
+
       await supabase.channel("typing-indicators").send({
         type: "broadcast",
         event: "typing",
