@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { 
   LockKeyhole, 
   Mic, 
@@ -47,6 +48,9 @@ const triggerHaptic = () => {
 };
 
 const CallScreen = ({
+  networkQuality,
+  networkPing,
+  isScreenSharing,
   callState,
   callType,
   remoteProfile,
@@ -60,6 +64,7 @@ const CallScreen = ({
   onToggleMute,
   onToggleVideo,
   onFlipCamera,
+  onToggleScreenShare
 }: CallScreenProps) => {
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(false);
