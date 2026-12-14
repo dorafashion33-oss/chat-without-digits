@@ -998,6 +998,83 @@ type SettingsView =
   | "storage"
   | "sounds";
 
+/* 👻 Standalone Ghost / Ninja Mode Card (100% Safe Hook Component) */
+function GhostModeCard({ lang }: { lang: any }) {
+  const [isGhost, setIsGhost] = useState<boolean>(() =>
+    typeof localStorage !== "undefined" ? localStorage.getItem("buzz:ghost_mode") === "true" : false
+  );
+
+  const toggleGhost = () => {
+    const next = !isGhost;
+    setIsGhost(next);
+    localStorage.setItem("buzz:ghost_mode", next ? "true" : "false");
+    if (navigator.vibrate) navigator.vibrate(next ? [30, 40, 30] : 25);
+    window.dispatchEvent(new CustomEvent("buzz:ghost-mode-change", { detail: { active: next } }));
+
+    if (next) {
+      toast.success(
+        tr(
+          lang,
+          "Ghost Mode Active 👻 — You are completely invisible! (No read receipts / typing)",
+          "घोस्ट मोड चालू 👻 — आप पूरी तरह अदृश्य हैं! (ब्लू टिक और टाइपिंग बंद)"
+        )
+      );
+    } else {
+      toast.info(
+        tr(lang, "Ghost Mode Off 👀 — Online presence restored", "घोस्ट मोड बंद 👀 — स्टेटस सामान्य हो गया")
+      );
+    }
+  };
+
+  return (
+    <div
+      onClick={toggleGhost}
+      className={`bz-card p-3.5 flex items-center justify-between cursor-pointer transition-all active:translate-y-0.5 border-2 border-[#0a0a0a] ${
+        isGhost
+          ? "bg-[#1E1B2E] text-white shadow-[0_3px_0_0_#0a0a0a]"
+          : "bg-white text-[#0a0a0a] hover:bg-[#FFFBEA] shadow-[0_3px_0_0_#0a0a0a]"
+      }`}
+    >
+      <div className="flex items-center gap-3">
+        <div
+          className={`grid h-10 w-10 place-items-center rounded-xl border-2 border-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a] ${
+            isGhost ? "bg-[#9333EA] text-white animate-pulse" : "bg-[#FCE314] text-[#0a0a0a]"
+          }`}
+        >
+          <Ghost className="h-5 w-5" />
+        </div>
+        <div>
+          <div className="flex items-center gap-2">
+            <p className={`text-xs font-black ${isGhost ? "text-[#FCE314]" : "text-[#0a0a0a]"}`}>
+              {tr(lang, "Ghost Mode 👻", "घोस्ट मोड 👻")}
+            </p>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[9px] font-black border border-[#0a0a0a] ${
+                isGhost ? "bg-[#22C55E] text-[#0a0a0a]" : "bg-[#E5E5E5] text-[#555]"
+              }`}
+            >
+              {isGhost ? "ACTIVE ⚡" : "OFF"}
+            </span>
+          </div>
+          <p className={`text-[11px] leading-tight ${isGhost ? "text-gray-300" : "text-[#5b5b55]"}`}>
+            {isGhost
+              ? tr(lang, "Invisible • Zero blue ticks • No typing indicator", "अदृश्य • ब्लू टिक बंद • टाइपिंग छिपी हुई")
+              : tr(lang, "Tap to read chats & browse without leaving a trace", "बिना किसी को पता चले चैट पढ़ने के लिए चालू करें")}
+          </p>
+        </div>
+      </div>
+
+      <span
+        className={`bz-btn px-2.5 py-1 text-xs font-black shrink-0 ${
+          isGhost ? "bg-[#FCE314] text-[#0a0a0a]" : "bz-btn-white"
+        }`}
+      >
+        {isGhost ? tr(lang, "ON 👻", "चालू 👻") : tr(lang, "Turn ON", "चालू करें")}
+      </span>
+    </div>
+  );
+}
+
 const SettingsPanel = ({ onBack, username }: { onBack?: () => void; username?: string }) => {
   const lang = useAppLanguage();
   const { theme, setTheme } = useTheme();
@@ -1053,30 +1130,30 @@ const SettingsPanel = ({ onBack, username }: { onBack?: () => void; username?: s
   if (view === "chat-themes") return <ChatThemesPanel onBack={() => setView("main")} />;
   if (view === "permissions") return <PermissionsView onBack={() => setView("main")} />;
   if (view === "storage") return <StorageDataView onBack={() => setView("main")} />;
-  if (view === "sounds") return <SoundsView onBack={() => setView("main")} />;
+  if (view === "sounds") return <SoundsRingtoneView onBack={() => setView("main")} />;
 
-  const settingGroups = [
+  const settingsGroups = [
     {
-      title: tr(lang, "Account & Security", "खाता और सुरक्षा"),
+      title: tr(lang, "Account & Privacy", "खाता और गोपनीयता"),
       items: [
-        { icon: User, label: tr(lang, "Account Info", "खाता विवरण"), desc: tr(lang, "Username, display name, about", "यूज़रनेम, नाम, परिचय"), view: "account" as SettingsView },
-        { icon: Laptop, label: tr(lang, "Linked Devices (Buzz Connect)", "लिंक्ड डिवाइसेस (Buzz Connect)"), desc: tr(lang, "Multi-device QR login & remote logout", "मल्टी-डिवाइस QR लॉगिन और रिमोट लॉगआउट"), view: "devices" as SettingsView },
-        { icon: Lock, label: tr(lang, "Privacy", "गोपनीयता (Privacy)"), desc: tr(lang, "Last seen, read receipts, typing", "लास्ट सीन, ब्लू टिक, टाइपिंग"), view: "privacy" as SettingsView },
-        { icon: Shield, label: tr(lang, "Security & PIN Lock", "सुरक्षा और पिन लॉक"), desc: tr(lang, "4-Digit PIN, app lock, password", "4-अंकों का पिन, ऐप लॉक, पासवर्ड"), view: "security" as SettingsView },
+        { icon: User, label: tr(lang, "Account", "खाता"), desc: tr(lang, "Security PIN, recovery, active session", "पिन लॉक, रिकवरी, एक्टिव सेशन"), view: "account" as SettingsView },
+        { icon: Lock, label: tr(lang, "Privacy", "गोपनीयता"), desc: tr(lang, "Last seen, read ticks, disappearing", "लास्ट सीन, रीड टिक्स, डिसअपीयरिंग"), view: "privacy" as SettingsView },
+        { icon: Shield, label: tr(lang, "Security & Encryption", "सुरक्षा और एन्क्रिप्शन"), desc: tr(lang, "End-to-end verified, server logs", "एंड-टू-एंड एन्क्रिप्शन, सर्वर लॉग्स"), view: "security" as SettingsView },
+        { icon: Laptop, label: tr(lang, "Linked Devices", "लिंक्ड डिवाइसेस"), desc: tr(lang, "Desktop QR pair, web sessions", "वेब पेयरिंग, एक्टिव सेशन्स"), view: "devices" as SettingsView },
       ],
     },
     {
-      title: tr(lang, "App Access & Storage", "अनुमतियां और डेटा प्रबंधन"),
+      title: tr(lang, "System & Permissions", "सिस्टम और अनुमतियाँ"),
       items: [
         {
-          icon: ShieldAlert,
-          label: tr(lang, "App Permissions", "ऐप अनुमतियां (Permissions)"),
-          desc: tr(lang, "Camera, mic, notifications, storage", "कैमरा, माइक, बैकग्राउंड कॉल्स, पुश"),
+          icon: Sliders,
+          label: tr(lang, "App Permissions", "ऐप परमिशन"),
+          desc: tr(lang, "Mic, Camera, Notifications setup", "माइक, कैमरा, बैकग्राउंड अलर्ट्स"),
           view: "permissions" as SettingsView,
-          badge: pendingPermCount > 0 ? `${pendingPermCount} ${tr(lang, "Pending ⚠️", "बाकी ⚠️")}` : tr(lang, "Active ✅", "सक्रिय ✅"),
+          badge: pendingPermCount > 0 ? `${pendingPermCount} Pending` : undefined,
         },
         {
-          icon: HardDrive,
+          icon: Database,
           label: tr(lang, "Storage & Data", "डेटा और स्टोरेज"),
           desc: tr(lang, "Cache cleaner, data saver, backup", "कैश साफ़ करें, डेटा सेवर, बैकअप"),
           view: "storage" as SettingsView,
@@ -1117,72 +1194,8 @@ const SettingsPanel = ({ onBack, username }: { onBack?: () => void; username?: s
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-3 bz-grid-paper">
-                {/* 👻 Ghost / Ninja Mode Toggle (Replaces Boring Theme Toggle) */}
-        {(() => {
-          const [isGhost, setIsGhost] = useState<boolean>(() => localStorage.getItem("buzz:ghost_mode") === "true");
-
-          const toggleGhost = () => {
-            const next = !isGhost;
-            setIsGhost(next);
-            localStorage.setItem("buzz:ghost_mode", next ? "true" : "false");
-            if (navigator.vibrate) navigator.vibrate(next ? [30, 40, 30] : 25);
-            window.dispatchEvent(new CustomEvent("buzz:ghost-mode-change", { detail: { active: next } }));
-
-            if (next) {
-              toast.success(tr(lang, "Ghost Mode Active 👻 — You are completely invisible! (No read receipts / typing)", "घोस्ट मोड चालू 👻 — आप पूरी तरह अदृश्य हैं! (ब्लू टिक और टाइपिंग बंद)"));
-            } else {
-              toast.info(tr(lang, "Ghost Mode Off 👀 — Online presence restored", "घोस्ट मोड बंद 👀 — स्टेटस सामान्य हो गया"));
-            }
-          };
-
-          return (
-            <div
-              onClick={toggleGhost}
-              className={`bz-card p-3.5 flex items-center justify-between cursor-pointer transition-all active:translate-y-0.5 border-2 border-[#0a0a0a] ${
-                isGhost
-                  ? "bg-[#1E1B2E] text-white shadow-[0_3px_0_0_#0a0a0a]"
-                  : "bg-white text-[#0a0a0a] hover:bg-[#FFFBEA] shadow-[0_3px_0_0_#0a0a0a]"
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className={`grid h-10 w-10 place-items-center rounded-xl border-2 border-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a] ${
-                    isGhost ? "bg-[#9333EA] text-white animate-pulse" : "bg-[#FCE314] text-[#0a0a0a]"
-                  }`}
-                >
-                  <Ghost className="h-5 w-5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className={`text-xs font-black ${isGhost ? "text-[#FCE314]" : "text-[#0a0a0a]"}`}>
-                      {tr(lang, "Ghost Mode 👻", "घोस्ट मोड 👻")}
-                    </p>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[9px] font-black border border-[#0a0a0a] ${
-                        isGhost ? "bg-[#22C55E] text-[#0a0a0a]" : "bg-[#E5E5E5] text-[#555]"
-                      }`}
-                    >
-                      {isGhost ? "ACTIVE ⚡" : "OFF"}
-                    </span>
-                  </div>
-                  <p className={`text-[11px] leading-tight ${isGhost ? "text-gray-300" : "text-[#5b5b55]"}`}>
-                    {isGhost
-                      ? tr(lang, "Invisible • Zero blue ticks • No typing indicator", "अदृश्य • ब्लू टिक बंद • टाइपिंग छिपी हुई")
-                      : tr(lang, "Tap to read chats & browse without leaving a trace", "बिना किसी को पता चले चैट पढ़ने के लिए चालू करें")}
-                  </p>
-                </div>
-              </div>
-
-              <span
-                className={`bz-btn px-2.5 py-1 text-xs font-black shrink-0 ${
-                  isGhost ? "bg-[#FCE314] text-[#0a0a0a]" : "bz-btn-white"
-                }`}
-              >
-                {isGhost ? tr(lang, "ON 👻", "चालू 👻") : tr(lang, "Turn ON", "चालू करें")}
-              </span>
-            </div>
-          );
-        })()}
+        {/* 👻 Ghost / Ninja Mode Toggle */}
+        <GhostModeCard lang={lang} />
 
         <a href="/guests" className="bz-card p-3.5 flex items-center justify-between hover:bg-white block">
           <div className="flex items-center gap-3">
@@ -1194,7 +1207,7 @@ const SettingsPanel = ({ onBack, username }: { onBack?: () => void; username?: s
               <p className="text-[11px] text-[#5b5b55]">{tr(lang, "Secret confessions & anonymous chats", "गुमनाम संदेश और सीक्रेट चैट")}</p>
             </div>
           </div>
-         <span className="text-base font-black">›</span>
+          <span className="text-base font-black">›</span>
         </a>
 
         {/* Har baar aane par user ko alert karega jab tak permissions allow na ho */}
