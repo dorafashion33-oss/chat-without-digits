@@ -151,9 +151,10 @@ const FaqCard = ({ q, a }: { q: string; a: string }) => {
 };
 
 export default function BuzzLanding({ page = "/" }: { page?: string }) {
- const navigate = useNavigate();
+  const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const openLogin = () => navigate("/auth");
+  const openAuth = openLogin; 
   const openClaim = () => navigate("/claim");
   
   // Sarvam-style kinetic auto-rotating keywords
@@ -285,8 +286,8 @@ export default function BuzzLanding({ page = "/" }: { page?: string }) {
       </header>
 
       <main>
-        {isCustomSubPage ? (
-          <BuzzPublicPage page={cleanPage as any} onLogin={openAuth} />
+       {isCustomSubPage ? (
+          <BuzzPublicPage page={cleanPage as any} onLogin={openLogin} />
         ) : (
           <>
             {/* Sarvam Marquee Moving Ribbon */}
