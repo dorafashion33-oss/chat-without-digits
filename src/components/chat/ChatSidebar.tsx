@@ -71,6 +71,7 @@ const ChatSidebar = ({
   const [assignments] = useState<Record<string, string>>(() => readJSON<Record<string, string>>(FOLDER_ASSIGN_KEY, {}));
   const [lockedChatIds, setLockedChatIds] = useState<string[]>(() => readJSON<string[]>(LOCKED_CHATS_KEY, []));
   const [vaultUnlocked, setVaultUnlocked] = useState(false);
+  const [pendingLockChatId, setPendingLockChatId] = useState<string | null>(null);
   const [pinDialogOpen, setPinDialogOpen] = useState(false);
   const [enteredPin, setEnteredPin] = useState("");
   const [isSettingNewPin, setIsSettingNewPin] = useState(false);
@@ -78,8 +79,23 @@ const ChatSidebar = ({
   const [hidePickerSearch, setHidePickerSearch] = useState("");
   const { theme } = useTheme();
 
+  // Realtime storage sync: ChatWindow ya kisi aur component me lock/unlock hone par turant sync karein
+  useEffect(() => {
+    const handleSync = () => {
+      const fresh = readJSON<string[]>(LOCKED_CHATS_KEY, []);
+      setLockedChatIds((prev) => (JSON.stringify(prev) === JSON.stringify(fresh) ? prev : fresh));
+    };
+    window.addEventListener("storage", handleSync);
+    window.addEventListener("buzz:locked-chats-updated", handleSync);
+    return () => {
+      window.removeEventListener("storage", handleSync);
+      window.removeEventListener("buzz:locked-chats-updated", handleSync);
+    };
+  }, []);
+
   useEffect(() => {
     localStorage.setItem(LOCKED_CHATS_KEY, JSON.stringify(lockedChatIds));
+    window.dispatchEvent(new CustomEvent("buzz:locked-chats-updated", { detail: lockedChatIds }));
   }, [lockedChatIds]);
 
   useEffect(() => {
@@ -102,31 +118,55 @@ const ChatSidebar = ({
   // Clean search string (strips '@' prefix and extra spaces)
   const cleanSearch = searchQuery.trim().toLowerCase().replace(/^@/, "");
 
-  // Filter out locked chats from normal view unless Vault is unlocked.
-  // When Vault is unlocked, reconstruct and show ALL locked profiles even if they don't have past messages yet!
+    // Vault Unlocked hone par Secret Chats sabse top par aayengi aur Saari Normal Chats bhi show hongi!
   const filtered = useMemo(() => {
+    const cachedVaultProfiles = readJSON<Record<string, { username: string; display_name: string; avatar_url: string | null }>>(
+      "buzz:vault-profile-cache",
+      {}
+    );
+
     if (vaultUnlocked) {
-      return lockedChatIds
-        .map((id) => {
-          const existing = threads.find((t) => t.id === id);
-          if (existing) return existing;
-          const p = profiles.find((prof) => prof.user_id === id);
-          return {
+      // 1. Reconstruct all secret/locked chats
+      const lockedThreads: ChatThread[] = lockedChatIds.map((id) => {
+        const existing = threads.find((t) => t.id === id);
+        if (existing) return existing;
+        const p = profiles.find((prof) => prof.user_id === id);
+        const cached = cachedVaultProfiles[id];
+        return {
+          id,
+          profile: p || {
             id,
-            profile: p,
-            messages: [],
-            unreadCount: 0,
-          } as ChatThread;
-        })
-        .filter((t) => {
-          if (!cleanSearch) return true;
-          const name = (t.profile?.display_name || "").toLowerCase();
-          const uname = (t.profile?.username || "").toLowerCase();
-          return uname.includes(cleanSearch) || name.includes(cleanSearch);
-        });
+            user_id: id,
+            username: cached?.username || "secret_user",
+            display_name: cached?.display_name || cached?.username || "Secret Chat",
+            avatar_url: cached?.avatar_url || null,
+            bio: null,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+            website: null,
+          },
+          messages: [],
+          unreadCount: 0,
+        } as ChatThread;
+      });
+
+      // 2. Regular chats (excluding locked ones to avoid duplicates)
+      const regularThreads = threads.filter((t) => !lockedChatIds.includes(t.id));
+
+      // 3. Locked chats on TOP, followed by all normal chats
+      const allCombined = [...lockedThreads, ...regularThreads];
+
+      return allCombined.filter((t) => {
+        if (!cleanSearch) return true;
+        const name = (t.profile?.display_name || "").toLowerCase();
+        const uname = (t.profile?.username || "").toLowerCase();
+        const matchesName = uname.includes(cleanSearch) || name.includes(cleanSearch);
+        const matchesMsg = t.messages.some((m) => m.text?.toLowerCase().includes(cleanSearch));
+        return matchesName || matchesMsg;
+      });
     }
 
-    // Normal view: Locked chats are 100% hidden
+    // Normal view (Vault Locked): Locked chats 100% hidden
     return threads.filter((t) => {
       const isLocked = lockedChatIds.includes(t.id);
       if (isLocked) return false;
@@ -231,9 +271,10 @@ const ChatSidebar = ({
     return { pinnedThreads: p, otherThreads: o };
   }, [filtered, pinned]);
 
-  const handleToggleLock = (threadId: string) => {
+    const handleToggleLock = (threadId: string) => {
     const savedPin = localStorage.getItem(VAULT_PIN_KEY);
     if (!savedPin) {
+      setPendingLockChatId(threadId);
       setIsSettingNewPin(true);
       setPinDialogOpen(true);
       return;
@@ -246,7 +287,17 @@ const ChatSidebar = ({
     });
   };
 
-  const handleHideChat = (threadId: string, name: string) => {
+  const handleHideChat = (threadId: string, name: string, profileObj?: DbProfile) => {
+    try {
+      const cache = readJSON<Record<string, any>>("buzz:vault-profile-cache", {});
+      cache[threadId] = {
+        username: name,
+        display_name: profileObj?.display_name || name,
+        avatar_url: profileObj?.avatar_url || null,
+      };
+      localStorage.setItem("buzz:vault-profile-cache", JSON.stringify(cache));
+    } catch {}
+
     setLockedChatIds((prev) => (prev.includes(threadId) ? prev : [...prev, threadId]));
     toast.success(`@${name} hidden in Vault 🔒`);
     setShowHidePickerModal(false);
@@ -272,20 +323,27 @@ const ChatSidebar = ({
       setPinDialogOpen(false);
       setEnteredPin("");
       setVaultUnlocked(true);
-      setShowHidePickerModal(true); // PIN daalne ke baad username choose karne ka popup
+      if (pendingLockChatId) {
+        setLockedChatIds((prev) => [...prev.filter((id) => id !== pendingLockChatId), pendingLockChatId]);
+        setPendingLockChatId(null);
+        toast.success("Chat locked in Vault 🔒");
+      } else {
+        setShowHidePickerModal(true);
+      }
       return;
     }
 
-    // Support SHA-256 and auto-migrate legacy plain PINs
     if (savedPin === hashed || savedPin === enteredPin) {
       if (savedPin === enteredPin) {
-        localStorage.setItem(VAULT_PIN_KEY, hashed); // Auto-migrate to SHA-256
+        localStorage.setItem(VAULT_PIN_KEY, hashed);
       }
+      const freshLocked = readJSON<string[]>(LOCKED_CHATS_KEY, []);
+      setLockedChatIds(freshLocked);
       setVaultUnlocked(true);
       setPinDialogOpen(false);
       setEnteredPin("");
-      toast.success("Vault Unlocked! Secret chats visible 🔓");
-      if (lockedChatIds.length === 0) {
+      toast.success(`Vault Unlocked! ${freshLocked.length} secret chat${freshLocked.length === 1 ? "" : "s"} visible 🔓`);
+      if (freshLocked.length === 0) {
         setShowHidePickerModal(true);
       }
     } else {
@@ -629,18 +687,18 @@ const ChatSidebar = ({
                     })()}
                   </div>
 
-                  <div className="min-w-0 flex-1">
+                                    <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <p className="text-xs font-extrabold text-[#0a0a0a] truncate">@{name}</p>
-                        {vaultUnlocked && (
-                          <span className="text-[9px] font-black bg-[#FFF6B8] text-[#0a0a0a] border border-[#0a0a0a] px-1 py-0.2 rounded shadow-[0_1px_0_0_#0a0a0a]">
-                            🔒 Hidden
+                        {lockedChatIds.includes(t.id) && (
+                          <span className="text-[9px] font-black bg-[#FFF6B8] text-[#0a0a0a] border border-[#0a0a0a] px-1.5 py-0.5 rounded shadow-[0_1px_0_0_#0a0a0a]">
+                            🔒 Secret
                           </span>
                         )}
                       </div>
                       <div className="flex items-center gap-1.5">
-                        {vaultUnlocked ? (
+                        {lockedChatIds.includes(t.id) ? (
                           <button
                             type="button"
                             onClick={(e) => {
