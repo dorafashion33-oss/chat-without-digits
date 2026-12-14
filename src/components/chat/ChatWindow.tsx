@@ -386,15 +386,32 @@ const ChatWindow = ({
                 View Profile (@{displayName})
               </DropdownMenuItem>
 
-              <DropdownMenuItem
+                            <DropdownMenuItem
                 onClick={() => {
                   try {
+                    const savedPin = localStorage.getItem("buzz:vault-pin");
+                    if (!savedPin) {
+                      toast.info("Pehle sidebar se Vault PIN set karein 🔒");
+                      return;
+                    }
                     const list: string[] = JSON.parse(localStorage.getItem("buzz:locked-chats") || "[]");
-                    const next = list.includes(thread.id)
-                      ? list.filter((id) => id !== thread.id)
-                      : [...list, thread.id];
+                    const isNowUnlocked = list.includes(thread.id);
+                    const next = isNowUnlocked ? list.filter((id) => id !== thread.id) : [...list, thread.id];
                     localStorage.setItem("buzz:locked-chats", JSON.stringify(next));
-                    toast.success(list.includes(thread.id) ? "Chat unhidden 🔓" : "Chat locked in Vault 🔒");
+
+                    // Cache partner profile
+                    try {
+                      const cache = JSON.parse(localStorage.getItem("buzz:vault-profile-cache") || "{}");
+                      cache[thread.id] = {
+                        username: displayName,
+                        display_name: thread.profile?.display_name || displayName,
+                        avatar_url: thread.profile?.avatar_url || null,
+                      };
+                      localStorage.setItem("buzz:vault-profile-cache", JSON.stringify(cache));
+                    } catch {}
+
+                    toast.success(isNowUnlocked ? "Chat unhidden 🔓" : "Chat locked in Vault 🔒");
+                    window.dispatchEvent(new CustomEvent("buzz:locked-chats-updated", { detail: next }));
                     window.dispatchEvent(new Event("storage"));
                   } catch {
                     toast.error("Failed to update lock");
