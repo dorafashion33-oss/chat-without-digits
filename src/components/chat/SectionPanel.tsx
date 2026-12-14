@@ -1130,7 +1130,7 @@ const SettingsPanel = ({ onBack, username }: { onBack?: () => void; username?: s
   if (view === "chat-themes") return <ChatThemesPanel onBack={() => setView("main")} />;
   if (view === "permissions") return <PermissionsView onBack={() => setView("main")} />;
   if (view === "storage") return <StorageDataView onBack={() => setView("main")} />;
-  if (view === "sounds") return <SoundsRingtoneView onBack={() => setView("main")} />;
+  if (view === "sounds") return <SoundsView onBack={() => setView("main")} />;
 
   const settingsGroups = [
     {
@@ -1152,8 +1152,8 @@ const SettingsPanel = ({ onBack, username }: { onBack?: () => void; username?: s
           view: "permissions" as SettingsView,
           badge: pendingPermCount > 0 ? `${pendingPermCount} Pending` : undefined,
         },
-        {
-          icon: Database,
+       {
+          icon: HardDrive,
           label: tr(lang, "Storage & Data", "डेटा और स्टोरेज"),
           desc: tr(lang, "Cache cleaner, data saver, backup", "कैश साफ़ करें, डेटा सेवर, बैकअप"),
           view: "storage" as SettingsView,
@@ -1244,7 +1244,7 @@ const SettingsPanel = ({ onBack, username }: { onBack?: () => void; username?: s
           </div>
         )}
 
-        {settingGroups.map((group, gIdx) => (
+        {settingsGroups.map((group, gIdx) => (
           <div key={gIdx} className="space-y-1.5 pt-1">
             <p className="px-1 text-[10px] font-mono font-bold uppercase text-[#5b5b55]">{group.title}</p>
             {group.items.map((item, iIdx) => {
