@@ -377,7 +377,7 @@ const MomentsPanel = ({
                   <X className="h-4 w-4" />
                 </button>
               </div>
-            ) : null}
+            ) : (
               <div
                 onClick={() => fileRef.current?.click()}
                 className="cursor-pointer border-2 border-dashed border-[#0a0a0a] rounded-2xl p-5 text-center hover:bg-white/60 transition w-full"
