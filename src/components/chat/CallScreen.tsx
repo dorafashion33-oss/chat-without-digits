@@ -113,7 +113,7 @@ const CallScreen = ({
     onToggleVideo();
   };
 
-      const toggleSpeaker = async () => {
+ const toggleSpeaker = async () => {
     triggerHaptic();
     const nextState = !speakerOff;
     setSpeakerOff(nextState);
@@ -138,9 +138,11 @@ const CallScreen = ({
       }
     }
 
-    // 2. Hardware volume scaling (Loudspeaker = 1.0, Earpiece = 0.35)
-    mediaEl.muted = false;
-    mediaEl.volume = nextState ? 0.35 : 1.0;
+    // 2. Hardware volume scaling with iOS Safari safety
+    try {
+      mediaEl.muted = false;
+      mediaEl.volume = nextState ? 0.35 : 1.0;
+    } catch {}
     toast.info(nextState ? "🔈 Earpiece / Normal mode" : "🔊 Loudspeaker ON");
   };
 
