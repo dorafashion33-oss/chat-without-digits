@@ -287,15 +287,20 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
   const sendMessage = useCallback(
     async (receiverId: string, text: string) => {
       if (!currentUserId || !text.trim()) return;
-      const optimisticMsg: DbMessage = {
-        id: crypto.randomUUID(),
+    const optimisticMsg: DbMessage = {
+        id: tempId,
         sender_id: currentUserId,
         receiver_id: receiverId,
+        group_id: null,
         text: text.trim(),
         created_at: new Date().toISOString(),
         read_at: null,
+        encrypted: false,
+        reply_to_id: null,
+        edited_at: null,
         _pending: true,
       };
+      
       // Optimistic update (create thread if missing)
       setThreads((prev) => {
         const existing = prev.find((t) => t.id === receiverId);
