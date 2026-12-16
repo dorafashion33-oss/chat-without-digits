@@ -326,19 +326,38 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
         return;
       }
 
-      const { error } = await supabase.from("messages").insert({
-        sender_id: currentUserId,
-        receiver_id: receiverId,
-        text: text.trim(),
-      });
+            const { data, error } = await supabase
+        .from("messages")
+        .insert({
+          sender_id: currentUserId,
+          receiver_id: receiverId,
+          text: text.trim(),
+        })
+        .select()
+        .single();
+
       if (error) {
         console.error("[sendMessage] insert failed:", error);
         queue();
         const { toast } = await import("sonner");
         toast.message("Offline — message queued, reconnect hote hi chala jayega");
       } else {
+        // ⚡ 0ms Clock ➔ Single Tick local transition bina delay ke
+        setThreads((prev) =>
+          prev.map((t) =>
+            t.id === receiverId
+              ? {
+                  ...t,
+                  messages: t.messages.map((m) =>
+                    m.id === optimisticMsg.id
+                      ? { ...m, id: data?.id || m.id, _pending: false, created_at: data?.created_at || m.created_at }
+                      : m
+                  ),
+                }
+              : t
+          )
+        );
         notifyPush(receiverId, "message", { text: text.trim().slice(0, 140) });
-        // Refresh to replace optimistic with real
         fetchMessages();
       }
     },
