@@ -110,11 +110,18 @@ export function useWebRTC(currentUserId: string | undefined) {
       const dur = callDurationRef.current;
       const isCaller = isInitiatorRef.current;
 
-      pcRef.current?.close();
+            pcRef.current?.close();
       pcRef.current = null;
-      localStreamRef.current?.getTracks().forEach((t) => t.stop());
-      localStreamRef.current = null;
+      // ⚡ Camera/Mic hardware immediate release
+      if (localStreamRef.current) {
+        localStreamRef.current.getTracks().forEach((t) => {
+          t.stop();
+          t.enabled = false;
+        });
+        localStreamRef.current = null;
+      }
       remoteStreamRef.current = null;
+      clearInterval(statsIntervalRef.current);
       clearInterval(durationIntervalRef.current);
       clearTimeout(callingTimeoutRef.current);
       clearTimeout(offlineWarningTimeoutRef.current);
