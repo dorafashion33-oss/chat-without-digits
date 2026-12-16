@@ -113,32 +113,15 @@ const CallScreen = ({
     onToggleVideo();
   };
 
-    const toggleSpeaker = async () => {
-    const next = !isSpeakerOn;
-    setIsSpeakerOn(next);
+      const toggleSpeaker = async () => {
+    triggerHaptic();
+    const nextState = !speakerOff;
+    setSpeakerOff(nextState);
 
     const mediaEl = remoteVideoRef.current;
     if (!mediaEl) return;
 
-    if ("setSinkId" in mediaEl && typeof (mediaEl as any).setSinkId === "function") {
-      try {
-        const devices = await navigator.mediaDevices.enumerateDevices();
-        const speakers = devices.filter((d) => d.kind === "audiooutput");
-        const target = next
-          ? speakers.find((d) => d.label.toLowerCase().includes("speaker") || d.deviceId !== "default")
-          : speakers.find((d) => d.deviceId === "default");
-        
-        if (target) {
-          await (mediaEl as any).setSinkId(target.deviceId);
-        }
-      } catch (err) {
-        console.warn("[setSinkId fallback]", err);
-      }
-    }
-    toast.info(next ? "Speaker ON 🔊" : "Earpiece 👂");
-  };
-
-    // 1. Agar browser setSinkId support karta hai (Chrome/Android)
+    // 1. Agar device setSinkId support karta hai
     if ("setSinkId" in mediaEl && typeof (mediaEl as any).setSinkId === "function") {
       try {
         const devices = await navigator.mediaDevices.enumerateDevices();
@@ -150,10 +133,12 @@ const CallScreen = ({
         if (target) {
           await (mediaEl as any).setSinkId(target.deviceId);
         }
-      } catch { /* sink fallback */ }
+      } catch (err) {
+        console.warn("[setSinkId fallback]", err);
+      }
     }
 
-    // 2. Volume scale: Loudspeaker (100%) vs Normal / Earpiece mode (35%)
+    // 2. Hardware volume scaling (Loudspeaker = 1.0, Earpiece = 0.35)
     mediaEl.muted = false;
     mediaEl.volume = nextState ? 0.35 : 1.0;
     toast.info(nextState ? "🔈 Earpiece / Normal mode" : "🔊 Loudspeaker ON");
