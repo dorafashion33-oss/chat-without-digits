@@ -350,7 +350,7 @@ const MomentsPanel = ({
 
           <div className="space-y-3 pt-2 min-w-0 w-full overflow-hidden">
             {/* Media Preview Box (Video + Photo Support) */}
-            {mediaPreviewUrl ? (
+                        {mediaPreviewUrl ? (
               <div className="relative rounded-2xl overflow-hidden border-2 border-[#0a0a0a] bg-black max-h-56 w-full flex items-center justify-center">
                 {mediaFile?.type.startsWith("video/") || /\.(mp4|webm|mov|m4v)$/i.test(mediaFile?.name || "") ? (
                   <video
@@ -377,7 +377,7 @@ const MomentsPanel = ({
                   <X className="h-4 w-4" />
                 </button>
               </div>
-            ) : (
+            ) : null}
               <div
                 onClick={() => fileRef.current?.click()}
                 className="cursor-pointer border-2 border-dashed border-[#0a0a0a] rounded-2xl p-5 text-center hover:bg-white/60 transition w-full"
