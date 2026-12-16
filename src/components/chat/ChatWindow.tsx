@@ -543,12 +543,14 @@ const ChatWindow = ({
 
                   <div className="mt-1 flex items-center justify-end gap-1.5 text-[9px] font-mono font-bold text-[#5b5b55] select-none">
                     <span>{new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
-                    {isOwn && (
-                      <span>
-                        {msg.read_at ? (
-                          <CheckCheck className="inline h-3 w-3 stroke-[3] text-blue-600" />
+                                        {isOwn && (
+                      <span className="inline-flex items-center">
+                        {msg._pending ? (
+                          <Clock className="inline h-2.5 w-2.5 text-gray-400 animate-spin" title="Sending..." />
+                        ) : msg.read_at ? (
+                          <CheckCheck className="inline h-3 w-3 stroke-[3] text-blue-600" title="Read (देखा गया)" />
                         ) : (
-                          <Check className="inline h-3 w-3 stroke-[3]" />
+                          <Check className="inline h-3 w-3 stroke-[3] text-[#5b5b55]" title="Sent (पहुँच गया)" />
                         )}
                       </span>
                     )}
@@ -600,35 +602,37 @@ const ChatWindow = ({
             );
           })}
 
-          {/* Ultra-Smooth Fluid Typing Wave Bubble */}
-          {isOtherTyping && (
-            <motion.div
-              initial={{ opacity: 0, y: 6, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 4, scale: 0.95 }}
-              className="flex items-center gap-2 bg-white border-2 border-[#0a0a0a] px-3.5 py-2 rounded-2xl rounded-bl-sm w-fit shadow-[0_2px_0_0_#0a0a0a]"
-            >
-              <div className="flex items-center gap-1 py-0.5">
-                {[0, 1, 2].map((i) => (
-                  <motion.span
-                    key={i}
-                    animate={{ y: [0, -4, 0], opacity: [0.35, 1, 0.35] }}
-                    transition={{
-                      repeat: Infinity,
-                      duration: 0.9,
-                      delay: i * 0.16,
-                      ease: "easeInOut",
-                    }}
-                    className="h-2 w-2 rounded-full bg-emerald-500 inline-block"
-                  />
-                ))}
-              </div>
-              <span className="font-mono text-[11px] font-black text-[#0a0a0a] tracking-tight">
-                @{displayName} is typing...
-              </span>
-            </motion.div>
-          )}
-
+                    {/* Ultra-Smooth Fluid Harmonic Wave Typing Bubble */}
+          <AnimatePresence>
+            {isOtherTyping && (
+              <motion.div
+                initial={{ opacity: 0, y: 8, scale: 0.9 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 4, scale: 0.95 }}
+                transition={{ type: "spring", stiffness: 450, damping: 25 }}
+                className="flex items-center gap-2.5 bg-white border-2 border-[#0a0a0a] px-3.5 py-2 rounded-2xl rounded-bl-xs w-fit shadow-[0_2px_0_0_#0a0a0a]"
+              >
+                <div className="flex items-center gap-1 py-0.5">
+                  {[0, 1, 2].map((i) => (
+                    <motion.span
+                      key={i}
+                      animate={{ y: [0, -5, 0], opacity: [0.3, 1, 0.3] }}
+                      transition={{
+                        repeat: Infinity,
+                        duration: 0.85,
+                        delay: i * 0.15,
+                        ease: "easeInOut",
+                      }}
+                      className="h-2 w-2 rounded-full bg-emerald-500 inline-block shadow-xs"
+                    />
+                  ))}
+                </div>
+                <span className="font-mono text-[11px] font-black text-[#0a0a0a] tracking-tight flex items-center gap-1">
+                  <span className="text-emerald-600">@{displayName}</span> typing...
+                </span>
+              </motion.div>
+            )}
+          </AnimatePresence>
           <div ref={messagesEndRef} />
         </div>
       </div>
