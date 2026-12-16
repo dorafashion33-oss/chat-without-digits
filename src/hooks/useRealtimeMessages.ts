@@ -284,10 +284,11 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
     };
   }, [currentUserId, fetchMessages]);
 
-  const sendMessage = useCallback(
+    const sendMessage = useCallback(
     async (receiverId: string, text: string) => {
       if (!currentUserId || !text.trim()) return;
-    const optimisticMsg: DbMessage = {
+      const tempId = crypto.randomUUID();
+      const optimisticMsg: DbMessage = {
         id: tempId,
         sender_id: currentUserId,
         receiver_id: receiverId,
