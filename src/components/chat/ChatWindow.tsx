@@ -14,6 +14,7 @@ import {
   ShieldAlert,
   Zap,
   Copy,
+  Clock,
 } from "lucide-react";
 import { compressImage } from "@/lib/imageCompress";
 import { useState, useRef, useEffect, useMemo } from "react";
@@ -543,7 +544,7 @@ const ChatWindow = ({
 
                   <div className="mt-1 flex items-center justify-end gap-1.5 text-[9px] font-mono font-bold text-[#5b5b55] select-none">
                     <span>{new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
-                                        {isOwn && (
+                    {isOwn && (
                       <span className="inline-flex items-center">
                         {msg._pending ? (
                           <Clock className="inline h-2.5 w-2.5 text-gray-400 animate-spin" title="Sending..." />
@@ -553,6 +554,7 @@ const ChatWindow = ({
                           <Check className="inline h-3 w-3 stroke-[3] text-[#5b5b55]" title="Sent (पहुँच गया)" />
                         )}
                       </span>
+                    )}
                     )}
                   </div>
                 </motion.div>
