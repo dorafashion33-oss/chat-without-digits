@@ -121,7 +121,7 @@ export function useWebRTC(currentUserId: string | undefined) {
         localStreamRef.current = null;
       }
       remoteStreamRef.current = null;
-      clearInterval(statsIntervalRef.current);
+      clearInterval(pingIntervalRef.current);
       clearInterval(durationIntervalRef.current);
       clearTimeout(callingTimeoutRef.current);
       clearTimeout(offlineWarningTimeoutRef.current);
