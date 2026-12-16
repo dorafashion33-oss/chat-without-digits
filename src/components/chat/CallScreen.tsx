@@ -113,13 +113,30 @@ const CallScreen = ({
     onToggleVideo();
   };
 
-  const toggleSpeaker = async () => {
-    triggerHaptic();
-    const nextState = !speakerOff;
-    setSpeakerOff(nextState);
+    const toggleSpeaker = async () => {
+    const next = !isSpeakerOn;
+    setIsSpeakerOn(next);
 
     const mediaEl = remoteVideoRef.current;
     if (!mediaEl) return;
+
+    if ("setSinkId" in mediaEl && typeof (mediaEl as any).setSinkId === "function") {
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const speakers = devices.filter((d) => d.kind === "audiooutput");
+        const target = next
+          ? speakers.find((d) => d.label.toLowerCase().includes("speaker") || d.deviceId !== "default")
+          : speakers.find((d) => d.deviceId === "default");
+        
+        if (target) {
+          await (mediaEl as any).setSinkId(target.deviceId);
+        }
+      } catch (err) {
+        console.warn("[setSinkId fallback]", err);
+      }
+    }
+    toast.info(next ? "Speaker ON 🔊" : "Earpiece 👂");
+  };
 
     // 1. Agar browser setSinkId support karta hai (Chrome/Android)
     if ("setSinkId" in mediaEl && typeof (mediaEl as any).setSinkId === "function") {
