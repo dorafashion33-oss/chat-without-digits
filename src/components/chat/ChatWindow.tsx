@@ -555,7 +555,6 @@ const ChatWindow = ({
                         )}
                       </span>
                     )}
-                    )}
                   </div>
                 </motion.div>
 
