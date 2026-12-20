@@ -27,14 +27,11 @@ const NavIconBar = ({ active, onNavigate }: NavIconBarProps) => {
       <div className="flex flex-col items-center gap-5">
         {/* Brand Logo with Tactile Border */}
         <div className="relative">
-          <img
+                    <img
             src={buzzLogo}
             alt="Buzz"
             className="h-9 w-9 md:h-10 md:w-10 rounded-xl border-2 border-[#0a0a0a] object-cover shadow-[0_2px_0_0_#0a0a0a]"
           />
-          <span className="absolute -bottom-1 -right-1 text-[11px] leading-none" title="Made in India">
-            🇮🇳
-          </span>
         </div>
 
         {/* Navigation Items */}
@@ -53,10 +50,11 @@ const NavIconBar = ({ active, onNavigate }: NavIconBarProps) => {
                       : "text-[#0B192C]/70 hover:bg-white hover:border-2 hover:border-[#0B192C] hover:text-[#0B192C] hover:shadow-[0_2px_0_0_#0B192C]"
                   }`}
                 >
-                  {/* 🇮🇳 Active Tab Glowing Tiranga Edge Indicator */}
+                                    {/* Sleek Modern Active Pill Indicator */}
                   {isActive && (
-                    <span className="absolute -left-1 top-1/2 -translate-y-1/2 h-4 w-1 rounded-r-full bg-gradient-to-b from-[#FF9933] via-white to-[#138808] animate-pulse shadow-sm" />
+                    <span className="absolute -left-1 top-1/2 -translate-y-1/2 h-5 w-1 rounded-r-full bg-[#0a0a0a] shadow-sm" />
                   )}
+
                   <Icon
                     className="h-5 w-5 transition-transform"
                     strokeWidth={isActive ? 2.4 : 1.8}
