@@ -361,12 +361,13 @@ const ChatSidebar = ({
     <div className="flex h-full flex-col border-r-2 border-[#0B192C] bg-[#FAF9F6] pb-16 lg:pb-0">
       {/* Arattai x Buzz Header */}
       <div className="flex items-center justify-between border-b-2 border-[#0B192C] bg-[#FFF8C5] px-4 py-3.5 shadow-sm">
-        <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2">
           <img src={buzzLogo} alt="Buzz" className="h-8 w-8 rounded-lg border-2 border-[#0B192C] object-cover lg:hidden" />
-          <h1 className="text-lg font-black text-[#0B192C] tracking-tight flex items-center gap-1.5">
-            Buzz Streams <span className="text-xs">🇮🇳</span>
+          <h1 className="text-lg font-black text-[#0B192C] tracking-tight">
+            Buzz Streams
           </h1>
         </div>
+        
         <div className="flex items-center gap-1.5">
           {onToggleGroups && (
             <button
