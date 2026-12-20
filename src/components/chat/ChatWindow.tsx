@@ -261,11 +261,12 @@ const ChatWindow = ({
   }, [profiles, currentUserId, thread.id, thread.messages.length]);
 
   return (
-    <div className="flex h-full flex-col bg-white">
-      {/* 🇮🇳 Tiranga Chat Header Ribbon */}
-      <div className="h-1 w-full bg-gradient-to-r from-[#FF9933] via-white to-[#138808] flex-shrink-0 animate-pulse" />
+        <div className="flex h-full flex-col bg-white">
+      {/* Sleek Minimal Header Border */}
+      <div className="h-[1px] w-full bg-[#0a0a0a]/10 flex-shrink-0" />
       
       {/* Header */}
+
       <div className="flex items-center justify-between border-b-2 border-[#0a0a0a] bg-[#fffbec] px-4 py-3 shadow-sm">
         <div className="flex items-center gap-3">
           {onBack && (
@@ -712,13 +713,12 @@ const ChatWindow = ({
             }}
           />
 
-          <button
+                    <button
             onClick={handleSend}
             disabled={uploading || (!input.trim() && !attachedFile)}
-            className="bz-btn bz-btn-yellow relative overflow-hidden group h-10 px-4 text-xs font-black uppercase disabled:opacity-40"
+            className="bz-btn bz-btn-yellow h-10 px-4 text-xs font-black uppercase disabled:opacity-40 active:translate-y-0.5"
+            title="Send Message"
           >
-            {/* 🇮🇳 Tiranga Beam Sweep */}
-            <span className="pointer-events-none absolute -inset-full bg-gradient-to-r from-transparent via-white/50 to-transparent animate-[tiranga-beam_3.5s_infinite_ease-in-out]" />
             <Send className="h-4 w-4 relative z-10" />
           </button>
         </div>
