@@ -18,9 +18,7 @@ const tabs: { id: NavSection; icon: typeof MessageCircle; label: string }[] = [
 
 const MobileBottomNav = ({ active, onNavigate, unreadCount = 0 }: MobileBottomNavProps) => {
    return (
-    <div className="fixed bottom-0 left-0 right-0 z-50 border-t-2 border-[#0a0a0a] bg-[#fffbec] lg:hidden safe-area-bottom shadow-lg">
-      {/* 🇮🇳 Mobile Bottom Nav Tiranga Accent Line */}
-      <div className="h-1 w-full bg-gradient-to-r from-[#FF9933] via-white to-[#138808] animate-pulse" />
+        <div className="fixed bottom-0 left-0 right-0 z-50 border-t-2 border-[#0a0a0a] bg-[#fffbec] lg:hidden safe-area-bottom shadow-lg">
       <div className="flex items-center justify-around px-1 py-1.5">
         {tabs.map((tab) => {
           const isActive = active === tab.id;
