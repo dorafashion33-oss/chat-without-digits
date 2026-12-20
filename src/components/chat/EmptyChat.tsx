@@ -53,7 +53,6 @@ const EmptyChat = ({ section = "streams", username, onNavigate }: EmptyChatProps
 
   // 2. Open Moments Story Composer
   const triggerNewStory = () => {
-    // Find either "+ New Story" button or camera upload button
     const storyBtn = Array.from(document.querySelectorAll<HTMLButtonElement>("button")).find(
       (b) => b.textContent?.includes("New Story") || b.textContent?.includes("नया मोमेंट")
     );
@@ -61,7 +60,6 @@ const EmptyChat = ({ section = "streams", username, onNavigate }: EmptyChatProps
       storyBtn.click();
       return;
     }
-    // Fallback: trigger file input directly
     const fileInput = document.querySelector<HTMLInputElement>('input[type="file"][accept*="image"]');
     if (fileInput) {
       fileInput.click();
@@ -85,7 +83,6 @@ const EmptyChat = ({ section = "streams", username, onNavigate }: EmptyChatProps
 
   // 4. Open New Chat Dialog
   const triggerNewChat = () => {
-    // Click the '+' icon button in ChatSidebar header
     const plusBtn = document.querySelector<HTMLButtonElement>('button[title*="New Chat"], button[title*="नयी चैट"]');
     if (plusBtn) {
       plusBtn.click();
@@ -138,7 +135,7 @@ const EmptyChat = ({ section = "streams", username, onNavigate }: EmptyChatProps
         <div className="flex flex-col items-center text-center max-w-md w-full">
           
           <div className="relative mb-8 flex h-44 w-64 items-center justify-center rounded-3xl border-2 border-[#0a0a0a] bg-[#FFFBEA] p-4 shadow-[0_6px_0_0_#0a0a0a]">
-            <div className="absolute top-0 left-0 right-0 h-1.5 rounded-t-3xl bg-gradient-to-r from-[#FF9933] via-white to-[#138808]" />
+            <div className="absolute top-0 left-0 right-0 h-1 rounded-t-3xl bg-[#0a0a0a]/10" />
             
             <div className="relative flex flex-col items-center">
               <div className="relative h-24 w-40 rounded-xl border-2 border-[#0a0a0a] bg-white p-2 shadow-inner flex flex-col justify-between overflow-hidden">
@@ -221,7 +218,7 @@ const EmptyChat = ({ section = "streams", username, onNavigate }: EmptyChatProps
           </div>
 
           <div className="mt-12 flex items-center justify-center gap-2 text-xs font-medium text-[#71716b]">
-            <Lock className="h-3.5 w-3.5" />
+            <Lock className="h-3.5 w-3.5 text-emerald-600" />
             <span>Your personal calls are end-to-end encrypted</span>
           </div>
 
@@ -237,7 +234,7 @@ const EmptyChat = ({ section = "streams", username, onNavigate }: EmptyChatProps
         <div className="flex flex-col items-center text-center max-w-md w-full">
           
           <div className="relative mb-8 flex h-44 w-64 items-center justify-center rounded-3xl border-2 border-[#0a0a0a] bg-[#FFFBEA] p-4 shadow-[0_6px_0_0_#0a0a0a]">
-            <div className="absolute top-0 left-0 right-0 h-1.5 rounded-t-3xl bg-gradient-to-r from-[#FF9933] via-white to-[#138808]" />
+            <div className="absolute top-0 left-0 right-0 h-1 rounded-t-3xl bg-[#0a0a0a]/10" />
             
             <div className="relative flex h-24 w-24 items-center justify-center">
               <div className="absolute inset-0 rounded-full border-4 border-dashed border-[#FCE314] animate-[spin_12s_linear_infinite]" />
@@ -300,7 +297,7 @@ const EmptyChat = ({ section = "streams", username, onNavigate }: EmptyChatProps
           </div>
 
           <div className="mt-12 flex items-center justify-center gap-2 text-xs font-medium text-[#71716b]">
-            <Lock className="h-3.5 w-3.5" />
+            <Lock className="h-3.5 w-3.5 text-emerald-600" />
             <span>Moments disappear automatically after 24 hours</span>
           </div>
 
@@ -316,14 +313,14 @@ const EmptyChat = ({ section = "streams", username, onNavigate }: EmptyChatProps
         <div className="flex flex-col items-center text-center max-w-md w-full">
           
           <div className="relative mb-8 flex h-44 w-64 items-center justify-center rounded-3xl border-2 border-[#0a0a0a] bg-[#FFFBEA] p-4 shadow-[0_6px_0_0_#0a0a0a]">
-            <div className="absolute top-0 left-0 right-0 h-1.5 rounded-t-3xl bg-gradient-to-r from-[#FF9933] via-white to-[#138808]" />
+            <div className="absolute top-0 left-0 right-0 h-1 rounded-t-3xl bg-[#0a0a0a]/10" />
             
             <div className="relative flex h-24 w-24 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-white shadow-[0_2px_0_0_#0a0a0a]">
               <Compass className="h-12 w-12 text-[#0a0a0a] animate-[spin_10s_ease-in-out_infinite]" />
             </div>
 
-            <span className="absolute -top-2 -right-2 flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#DCF4E4] text-xs font-black shadow-[0_2px_0_0_#0a0a0a]">
-              🇮🇳
+            <span className="absolute -top-2 -right-2 flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#DCF4E4] text-[#0a0a0a] text-xs font-black shadow-[0_2px_0_0_#0a0a0a]">
+              🧭
             </span>
           </div>
 
@@ -376,7 +373,7 @@ const EmptyChat = ({ section = "streams", username, onNavigate }: EmptyChatProps
           </div>
 
           <div className="mt-12 flex items-center justify-center gap-2 text-xs font-medium text-[#71716b]">
-            <Lock className="h-3.5 w-3.5" />
+            <Lock className="h-3.5 w-3.5 text-emerald-600" />
             <span>Zero phone number disclosure across all searches</span>
           </div>
 
@@ -392,7 +389,7 @@ const EmptyChat = ({ section = "streams", username, onNavigate }: EmptyChatProps
         <div className="flex flex-col items-center text-center max-w-md w-full">
           
           <div className="relative mb-8 flex h-44 w-64 items-center justify-center rounded-3xl border-2 border-[#0a0a0a] bg-[#FFFBEA] p-4 shadow-[0_6px_0_0_#0a0a0a]">
-            <div className="absolute top-0 left-0 right-0 h-1.5 rounded-t-3xl bg-gradient-to-r from-[#FF9933] via-white to-[#138808]" />
+            <div className="absolute top-0 left-0 right-0 h-1 rounded-t-3xl bg-[#0a0a0a]/10" />
             
             <div className="relative flex h-24 w-24 items-center justify-center rounded-3xl border-2 border-[#0a0a0a] bg-white shadow-[0_2px_0_0_#0a0a0a]">
               <SlidersHorizontal className="h-12 w-12 text-[#0a0a0a]" />
@@ -456,7 +453,7 @@ const EmptyChat = ({ section = "streams", username, onNavigate }: EmptyChatProps
           </div>
 
           <div className="mt-12 flex items-center justify-center gap-2 text-xs font-medium text-[#71716b]">
-            <Lock className="h-3.5 w-3.5" />
+            <Lock className="h-3.5 w-3.5 text-emerald-600" />
             <span>All encryption keys stay strictly on your local browser</span>
           </div>
 
@@ -472,7 +469,7 @@ const EmptyChat = ({ section = "streams", username, onNavigate }: EmptyChatProps
         <div className="flex flex-col items-center text-center max-w-md w-full">
           
           <div className="relative mb-8 flex h-44 w-64 items-center justify-center rounded-3xl border-2 border-[#0a0a0a] bg-[#FFFBEA] p-4 shadow-[0_6px_0_0_#0a0a0a]">
-            <div className="absolute top-0 left-0 right-0 h-1.5 rounded-t-3xl bg-gradient-to-r from-[#FF9933] via-white to-[#138808]" />
+            <div className="absolute top-0 left-0 right-0 h-1 rounded-t-3xl bg-[#0a0a0a]/10" />
             
             <div className="relative flex h-24 w-24 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-white shadow-[0_2px_0_0_#0a0a0a]">
               <User className="h-12 w-12 text-[#0a0a0a]" />
@@ -530,8 +527,8 @@ const EmptyChat = ({ section = "streams", username, onNavigate }: EmptyChatProps
           </div>
 
           <div className="mt-12 flex items-center justify-center gap-2 text-xs font-medium text-[#71716b]">
-            <Lock className="h-3.5 w-3.5" />
-            <span>Official Buzz Identity • Made with pride in India 🇮🇳</span>
+            <Lock className="h-3.5 w-3.5 text-emerald-600" />
+            <span>Official Buzz Sovereign Identity • End-to-End Encrypted</span>
           </div>
 
         </div>
@@ -545,10 +542,10 @@ const EmptyChat = ({ section = "streams", username, onNavigate }: EmptyChatProps
       <div className="flex flex-col items-center text-center max-w-md w-full">
         
         <div className="relative mb-8 flex h-44 w-64 items-center justify-center rounded-3xl border-2 border-[#0a0a0a] bg-[#FFFBEA] p-4 shadow-[0_6px_0_0_#0a0a0a]">
-          <div className="absolute top-0 left-0 right-0 h-1.5 rounded-t-3xl bg-gradient-to-r from-[#FF9933] via-white to-[#138808]" />
+          <div className="absolute top-0 left-0 right-0 h-1 rounded-t-3xl bg-[#0a0a0a]/10" />
           <BuzzLogoAnimation size="xl" showAura={true} />
-          <span className="absolute -top-2 -right-2 flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#FCE314] text-xs font-black shadow-[0_2px_0_0_#0a0a0a]">
-            🇮🇳
+          <span className="absolute -top-2 -right-2 flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#FCE314] text-[#0a0a0a] text-xs font-black shadow-[0_2px_0_0_#0a0a0a]">
+            💬
           </span>
         </div>
 
@@ -602,7 +599,7 @@ const EmptyChat = ({ section = "streams", username, onNavigate }: EmptyChatProps
         </div>
 
         <div className="mt-12 flex items-center justify-center gap-2 text-xs font-medium text-[#71716b]">
-          <Lock className="h-3.5 w-3.5" />
+          <Lock className="h-3.5 w-3.5 text-emerald-600" />
           <span>Your personal messages are end-to-end encrypted</span>
         </div>
 
