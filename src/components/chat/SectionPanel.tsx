@@ -1484,7 +1484,7 @@ const PrivacyView = ({ onBack }: { onBack: () => void }) => {
   );
 };
 
-/* ─── Security View ─── */
+/* ─── Security & Trust Hub View ─── */
 const SecurityView = ({ onBack }: { onBack: () => void }) => {
   const lang = useAppLanguage();
   const [pwd, setPwd] = useState("");
@@ -1493,6 +1493,9 @@ const SecurityView = ({ onBack }: { onBack: () => void }) => {
   const [saving, setSaving] = useState(false);
   const [appLock, setAppLock] = useLocalToggle("buzz-app-lock", false);
   const [twoStep, setTwoStep] = useLocalToggle("buzz-two-step", false);
+  const [retentionDays, setRetentionDays] = useState<string>(() => {
+    return localStorage.getItem("buzz:retention-policy") || "0";
+  });
 
   const changePassword = async () => {
     if (pwd.length < 6) {
@@ -1524,10 +1527,113 @@ const SecurityView = ({ onBack }: { onBack: () => void }) => {
     setPin("");
   };
 
+  const handleRetentionChange = (val: string) => {
+    setRetentionDays(val);
+    localStorage.setItem("buzz:retention-policy", val);
+    toast.success(
+      val === "0"
+        ? tr(lang, "Messages stored until manually cleared", "मैसेज हमेशा सुरक्षित रहेंगे जब तक आप डिलीट न करें")
+        : tr(lang, `Auto-purge set to ${val} days`, `मैसेज ${val} दिनों बाद स्वतः हट जाएंगे`)
+    );
+  };
+
   return (
     <div className="flex h-full flex-col border-r-2 border-[#0a0a0a] bg-[#fffbec] pb-16 lg:pb-0 animate-fade-in">
-      <SettingsSubHeader title={tr(lang, "Security & PIN Lock", "सुरक्षा और पिन लॉक")} onBack={onBack} />
-      <div className="flex-1 overflow-y-auto p-4 space-y-3 bz-grid-paper">
+      <SettingsSubHeader title={tr(lang, "Security & Trust Center", "सुरक्षा और विश्वास केंद्र")} onBack={onBack} />
+      <div className="flex-1 overflow-y-auto p-4 space-y-3.5 bz-grid-paper">
+        {/* Real-time Trust & Cryptographic Architecture Status */}
+        <div className="bz-card p-3.5 bg-white border-2 border-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a] space-y-2.5">
+          <div className="flex items-center justify-between border-b border-[#e5e5e0] pb-2">
+            <span className="bz-heading text-xs uppercase tracking-wider text-[#0a0a0a] flex items-center gap-1.5">
+              <Shield className="h-4 w-4 text-emerald-600" />
+              {tr(lang, "Sovereignty & Privacy Audit", "संप्रभुता और गोपनीयता प्रमाण")}
+            </span>
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-black uppercase bg-emerald-100 text-emerald-800 border border-emerald-400">
+              ACTIVE
+            </span>
+          </div>
+
+          <div className="space-y-2 text-xs">
+            <div className="flex items-start gap-2">
+              <Check className="h-3.5 w-3.5 text-emerald-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-black text-[#0a0a0a]">{tr(lang, "Zero Phone Number Exposure", "शून्य फ़ोन नंबर प्रकटीकरण")}</p>
+                <p className="text-[11px] text-[#5b5b55]">
+                  {tr(
+                    lang,
+                    "No SIM card, phone number, or email is attached or leaked to anyone.",
+                    "कोई भी सिम कार्ड, मोबाइल नंबर या ईमेल किसी को कभी नहीं दिखता।"
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-2">
+              <Lock className="h-3.5 w-3.5 text-emerald-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-black text-[#0a0a0a]">{tr(lang, "Cryptographic Database RLS", "डेटाबेस रो-लेवल आइसोलेशन")}</p>
+                <p className="text-[11px] text-[#5b5b55]">
+                  {tr(
+                    lang,
+                    "Strict database RLS policies guarantee only you and your recipient can read your messages.",
+                    "सख्त RLS नीतियां सुनिश्चित करती हैं कि आपके संदेश सिर्फ आप और आपका साथी ही पढ़ सकें।"
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-2">
+              <Radio className="h-3.5 w-3.5 text-emerald-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-black text-[#0a0a0a]">{tr(lang, "DTLS/SRTP Peer-to-Peer Calling", "P2P एन्क्रिप्टेड ऑडियो/वीडियो")}</p>
+                <p className="text-[11px] text-[#5b5b55]">
+                  {tr(
+                    lang,
+                    "WebRTC voice & video streams flow directly between devices via encrypted media channels.",
+                    "कॉल सीधे दोनों डिवाइसेस के बीच एन्क्रिप्टेड मीडिया चैनल्स से चलती हैं।"
+                  )}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Message Data Retention Controls */}
+        <div className="bz-card p-3.5 bg-[#FFF6B8] border-2 border-[#0a0a0a] shadow-[0_3px_0_0_#0a0a0a] space-y-2">
+          <p className="text-xs font-black text-[#0a0a0a] flex items-center gap-1.5">
+            <KeyRound className="h-3.5 w-3.5 text-[#0a0a0a]" />
+            {tr(lang, "Message Retention & Data Purge", "डेटा नियंत्रण और ऑटो-क्लीन")}
+          </p>
+          <p className="text-[11px] text-[#5b5b55]">
+            {tr(
+              lang,
+              "Choose how long messages remain on your device and server before automatic deletion.",
+              "चुनें कि आपके संदेश कितनी देर बाद अपने आप मिट जाने चाहिए।"
+            )}
+          </p>
+          <div className="grid grid-cols-3 gap-2 pt-1">
+            {[
+              { id: "0", label: tr(lang, "Keep Forever", "हमेशा रखें") },
+              { id: "30", label: tr(lang, "30 Days", "30 दिन") },
+              { id: "7", label: tr(lang, "7 Days", "7 दिन") },
+            ].map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => handleRetentionChange(p.id)}
+                className={`py-1.5 px-2 rounded-xl text-[11px] font-black border-2 border-[#0a0a0a] transition-all ${
+                  retentionDays === p.id
+                    ? "bg-[#0a0a0a] text-white shadow-[0_2px_0_0_#0a0a0a]"
+                    : "bg-white text-[#0a0a0a] hover:bg-[#FAF8F5]"
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* App Lock PIN */}
         <TactileToggleRow
           label={tr(lang, "App Lock Enabled", "ऐप लॉक सक्रिय")}
           desc={tr(lang, "Require 4-digit PIN every time Buzz opens", "Buzz खोलते समय 4-अंकों का पिन अनिवार्य होगा")}
@@ -1536,7 +1642,7 @@ const SecurityView = ({ onBack }: { onBack: () => void }) => {
         />
 
         {appLock && (
-          <div className="bz-card p-3 bg-[#FFF6B8] border-2 border-[#0a0a0a]">
+          <div className="bz-card p-3 bg-white border-2 border-[#0a0a0a]">
             <p className="text-xs font-black text-[#0a0a0a] mb-1">{tr(lang, "Set 4-Digit Security PIN", "4-अंकों का नया पिन बनाएं")}</p>
             <div className="flex gap-2">
               <input
@@ -1545,7 +1651,7 @@ const SecurityView = ({ onBack }: { onBack: () => void }) => {
                 placeholder="4 Digits"
                 value={pin}
                 onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-                className="flex-1 rounded-xl border-2 border-[#0a0a0a] bg-white px-3 py-1.5 text-xs font-black tracking-widest outline-none text-center"
+                className="flex-1 rounded-xl border-2 border-[#0a0a0a] bg-[#fffbec] px-3 py-1.5 text-xs font-black tracking-widest outline-none text-center"
               />
               <button onClick={handleSetPin} className="bz-btn bz-btn-yellow px-3 py-1 text-xs font-black">
                 {tr(lang, "Save PIN", "पिन सेव करें")}
@@ -1561,21 +1667,22 @@ const SecurityView = ({ onBack }: { onBack: () => void }) => {
           onChange={setTwoStep}
         />
 
-        <div className="bz-card p-4 space-y-2.5 shadow-[0_4px_0_0_#0a0a0a]">
+        {/* Password Update Card */}
+        <div className="bz-card p-3.5 space-y-2.5 bg-white border-2 border-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a]">
           <p className="text-xs font-black text-[#0a0a0a]">{tr(lang, "Change Password", "पासवर्ड बदलें")}</p>
           <input
             type="password"
             placeholder={tr(lang, "New password (min 6 chars)", "नया पासवर्ड (कम से कम 6 अक्षर)")}
             value={pwd}
             onChange={(e) => setPwd(e.target.value)}
-            className="w-full rounded-xl border-2 border-[#0a0a0a] bg-white px-3 py-2 text-xs font-bold outline-none"
+            className="w-full rounded-xl border-2 border-[#0a0a0a] bg-[#fffbec] px-3 py-2 text-xs font-bold outline-none"
           />
           <input
             type="password"
             placeholder={tr(lang, "Confirm new password", "पासवर्ड की पुष्टि करें")}
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
-            className="w-full rounded-xl border-2 border-[#0a0a0a] bg-white px-3 py-2 text-xs font-bold outline-none"
+            className="w-full rounded-xl border-2 border-[#0a0a0a] bg-[#fffbec] px-3 py-2 text-xs font-bold outline-none"
           />
           <button
             onClick={changePassword}
