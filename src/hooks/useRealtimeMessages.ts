@@ -185,7 +185,7 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
     // Scalability Fix: Channel ko user-scoped banaya aur filter lagaya taaki dusro ke message par fetch na ho
     const channel = supabase
       .channel(`messages-${currentUserId}`)
-      .on(
+            .on(
         "postgres_changes",
         {
           event: "INSERT",
@@ -193,10 +193,39 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
           table: "messages",
           filter: `receiver_id=eq.${currentUserId}`,
         },
-        () => {
-          fetchMessages();
+        (payload) => {
+          const newMsg = payload.new as DbMessage;
+          if (!newMsg || !newMsg.id) {
+            fetchMessages();
+            return;
+          }
+
+          // ⚡ High-Scale Optimization: DB re-query kiye bina seedha thread me append karein
+          setThreads((prev) => {
+            const senderId = newMsg.sender_id;
+            const existing = prev.find((t) => t.id === senderId);
+            if (existing) {
+              // Deduplication: agar message pehle se hai toh dobara add na karein
+              if (existing.messages.some((m) => m.id === newMsg.id)) return prev;
+              return prev.map((t) =>
+                t.id === senderId
+                  ? {
+                      ...t,
+                      messages: [...t.messages, newMsg],
+                      lastMessage: newMsg.text,
+                      lastMessageTime: "Now",
+                      unreadCount: (t.unreadCount || 0) + 1,
+                    }
+                  : t
+              );
+            }
+            // Agar naya user hai jo list me nahi tha, safe fallback fetch karein
+            fetchMessages();
+            return prev;
+          });
         }
       )
+
       .on(
         "postgres_changes",
         {
