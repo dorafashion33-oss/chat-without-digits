@@ -485,33 +485,42 @@
 .bz-btn-yellow {
   background: var(--bz-primary);
   color: var(--bz-ink);
-  box-shadow: 0 5px 0 -1px var(--bz-ink);
+  box-shadow: 0 4px 0 -1px var(--bz-ink);
   position: relative;
   overflow: hidden;
+  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .bz-btn-yellow::after {
   content: "";
   position: absolute;
   top: 0;
-  left: -140%;
-  width: 70%;
+  left: -120%;
+  width: 50%;
   height: 100%;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 153, 51, 0.45) 25%,
-    rgba(255, 255, 255, 0.85) 50%,
-    rgba(19, 136, 8, 0.45) 75%,
+    rgba(255, 255, 255, 0.4) 50%,
     transparent 100%
   );
-  transform: skewX(-25deg);
-  animation: tiranga-beam 3.5s infinite ease-in-out;
+  transform: skewX(-20deg);
   pointer-events: none;
+  transition: left 0.4s ease;
 }
 
 .bz-btn-yellow:hover {
-  box-shadow: 0 8px 0 -1px var(--bz-ink);
+  box-shadow: 0 5px 0 -1px var(--bz-ink);
+  transform: translateY(-1px);
+}
+
+.bz-btn-yellow:hover::after {
+  left: 140%;
+}
+
+.bz-btn-yellow:active {
+  box-shadow: 0 1px 0 -1px var(--bz-ink);
+  transform: translateY(3px);
 }
 
 .bz-btn-ink {
