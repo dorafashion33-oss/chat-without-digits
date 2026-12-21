@@ -113,7 +113,7 @@ const CallScreen = ({
     onToggleVideo();
   };
 
- const toggleSpeaker = async () => {
+  const toggleSpeaker = async () => {
     triggerHaptic();
     const nextState = !speakerOff;
     setSpeakerOff(nextState);
@@ -219,9 +219,9 @@ const CallScreen = ({
       {/* Dark Ambient Gradient Overlay */}
       <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/20 to-black/85 pointer-events-none z-10" />
 
-     {/* TOP HEADER: Encrypted Badge + ⚡ HD VOICE 48kHz + Network Ping HUD */}
+      {/* TOP HEADER: Encrypted Badge + ⚡ HD VOICE 48kHz + Network Ping HUD */}
       <div className="relative z-20 flex flex-col items-center pt-[max(16px,env(safe-area-inset-top))] px-4">
-        <div className="h-1 w-24 rounded-full bg-gradient-to-r from-[#FF9933] via-white to-[#138808] animate-pulse mb-3" />
+        <div className="h-1 w-16 rounded-full bg-white/20 mb-3" />
         <div className="flex flex-wrap items-center justify-center gap-2">
           <span className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold text-white/90 backdrop-blur-md shadow-sm">
             <LockKeyhole className="h-3 w-3 text-emerald-400" /> Encrypted
@@ -243,16 +243,16 @@ const CallScreen = ({
       {(!isVideoCall || callState !== "connected" || isVideoOff) && (
         <div className="relative z-20 flex flex-1 flex-col items-center justify-center px-6 text-center">
           <div className="relative mb-6">
-            {/* 🇮🇳 Tiranga Acoustic Sound Pulse Waves */}
+            {/* Ambient Sound Pulse Waves */}
             {callState !== "connected" && (
               <>
-                <span className="absolute -inset-6 animate-ping rounded-full bg-gradient-to-tr from-[#FF9933]/30 via-white/10 to-[#138808]/30 duration-1000" />
-                <span className="absolute -inset-10 animate-pulse rounded-full border-2 border-[#FF9933]/40" />
-                <span className="absolute -inset-14 animate-pulse rounded-full border border-[#138808]/30" />
+                <span className="absolute -inset-6 animate-ping rounded-full bg-purple-500/20 duration-1000" />
+                <span className="absolute -inset-10 animate-pulse rounded-full border-2 border-white/20" />
+                <span className="absolute -inset-14 animate-pulse rounded-full border border-purple-500/10" />
               </>
             )}
 
-            <div className="relative p-1.5 rounded-full bg-gradient-to-tr from-[#FF9933] via-white to-[#138808] shadow-[0_0_35px_rgba(255,153,51,0.45)]">
+            <div className="relative p-1.5 rounded-full bg-gradient-to-tr from-purple-600 via-indigo-500 to-pink-500 shadow-[0_0_35px_rgba(124,58,237,0.35)]">
               {remoteProfile?.avatar_url ? (
                 <img
                   src={remoteProfile.avatar_url}
@@ -270,7 +270,7 @@ const CallScreen = ({
           <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight drop-shadow-md">
             {displayName}
           </h2>
-          <p className="mt-2 text-sm sm:text-base font-mono font-bold text-[#FF9933] tracking-wide">
+          <p className="mt-2 text-sm sm:text-base font-mono font-bold text-emerald-400 tracking-wide">
             {status}
           </p>
           {callState === "calling" && isRemoteOnline === false && (
