@@ -404,12 +404,143 @@ const Index = () => {
           <NavIconBar active={activeSection} onNavigate={handleNavigate} />
         </div>
 
-        {/* Left panel */}
+                {/* Left panel */}
         <div
           className={`h-full w-full min-w-0 flex-shrink-0 border-r border-border lg:w-[380px] ${
             isMobileChatOpen ? "hidden lg:block" : "block"
           }`}
         >
+          {showPushPrompt && (
+            <div className="relative z-50 m-3 overflow-hidden rounded-2xl border-2 border-[#0a0a0a] bg-[#fffbec] p-3.5 shadow-[0_4px_0_0_#0a0a0a]">
+              <div className="flex items-start gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-[#0a0a0a] bg-[#FCE314] text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a]">
+                  <Bell className="h-4 w-4 animate-bounce" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h4 className="text-xs font-black text-[#0a0a0a] tracking-tight">
+                    Allow Calls & Message Alerts
+                  </h4>
+                  <p className="mt-0.5 text-[11px] font-medium leading-snug text-[#4b4b46]">
+                    Get instant background ringtones & notifications even when Buzz is closed.
+                  </p>
+                </div>
+                <button
+                  onClick={() => setShowPushPrompt(false)}
+                  className="shrink-0 p-1 rounded-lg text-[#0a0a0a]/60 hover:text-[#0a0a0a] hover:bg-black/5"
+                  aria-label="Dismiss"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="mt-3 flex items-center gap-2">
+                <button
+                  onClick={handleEnablePushNotification}
+                  className="flex-1 rounded-xl border-2 border-[#0a0a0a] bg-[#FCE314] py-2 text-center text-xs font-black text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a] hover:bg-[#ebd30e] active:translate-y-0.5 transition-all"
+                >
+                  Turn On Notifications
+                </button>
+                <button
+                  onClick={() => setShowPushPrompt(false)}
+                  className="rounded-xl border-2 border-[#0a0a0a] bg-white px-3 py-2 text-xs font-bold text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a] hover:bg-gray-50 active:translate-y-0.5 transition-all"
+                >
+                  Later
+                </button>
+              </div>
+            </div>
+          )}
+
+          {isStreamsSection ? (
+            showGroups ? (
+              <GroupSidebar
+                groups={groups}
+                activeGroupId={activeGroupId}
+                onSelectGroup={handleSelectGroup}
+                onCreateGroup={handleCreateGroup}
+                onBack={() => setShowGroups(false)}
+              />
+            ) : (
+              <ChatSidebar
+                threads={threads}
+                profiles={profiles}
+                activeChatId={activeChatId}
+                onSelectChat={setActiveChatId}
+                onStartChat={handleStartChat}
+                username={username}
+                currentUserId={currentUserId}
+                onNavigate={handleNavigate}
+                onToggleGroups={handleToggleGroups}
+                onClearChat={clearChat}
+                onDeleteChat={deleteChat}
+              />
+            )
+          ) : (
+            <SectionPanel
+              section={activeSection}
+              onBack={() => setActiveSection("streams")}
+              username={username}
+              currentUserId={currentUserId}
+              onStartChat={handleStartChat}
+              moments={moments}
+              onPostMoment={postMoment}
+              onDeleteMoment={deleteMoment}
+              onRecordView={recordView}
+              groups={groups}
+              onCreateGroup={handleCreateGroup}
+              onSelectGroup={handleSelectGroup}
+              onStartCall={handleStartCall}
+            />
+          )}
+        </div>
+
+        {/* Right panel */}
+        <div className={`h-full min-w-0 flex-1 ${isMobileChatOpen ? "block" : "hidden lg:block"}`}>
+          {isStreamsSection && activeGroupId && activeGroup ? (
+            <GroupChatWindow
+              group={activeGroup}
+              currentUserId={session.user.id}
+              profiles={profiles}
+              onSendMessage={sendGroupMessage}
+              fetchMessages={fetchGroupMessages}
+              fetchMembers={fetchGroupMembers}
+              onAddMember={addMember}
+              onRemoveMember={removeMember}
+              onUpdateMemberRole={updateMemberRole}
+              onUpdateGroupInfo={updateGroupInfo}
+              onDeleteGroup={handleDeleteGroup}
+              onStartCall={handleStartCall}
+              onStartGroupCall={(type) => handleStartGroupCall(activeGroup.id, activeGroup.name, type)}
+              onBack={() => setActiveGroupId(null)}
+              onDeleteMessage={deleteGroupMessage}
+            />
+          ) : isStreamsSection && activeThread ? (
+            <ChatWindow
+              thread={activeThread}
+              currentUserId={session.user.id}
+              onSendMessage={handleSendMessage}
+              profiles={profiles}
+              onDeleteMessage={deleteMessage}
+              onEditMessage={editMessage}
+              onTyping={sendTyping}
+              isOtherTyping={isOtherTyping}
+              onBack={() => setActiveChatId(null)}
+              onStartCall={handleStartCall}
+              onClearChat={clearChat}
+              onDeleteChat={deleteChat}
+            />
+          ) : (
+            <EmptyChat
+              section={activeSection}
+              username={username}
+              onNavigate={handleNavigate}
+            />
+          )}
+        </div>
+
+        {/* Mobile bottom nav */}
+        {!isMobileChatOpen && (
+          <MobileBottomNav active={activeSection} onNavigate={handleNavigate} unreadCount={totalUnread} />
+        )}
       </div>
     </ChatThemeProvider>
   );
