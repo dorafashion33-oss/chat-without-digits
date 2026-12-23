@@ -27,7 +27,7 @@ import type { Session } from "@supabase/supabase-js";
 import { ChatThemeProvider } from "@/components/chat/ChatThemeProvider";
 import BuzzLogoAnimation from "@/components/chat/BuzzLogoAnimation";
 import NewFeatureSpotlight from "@/components/chat/NewFeatureSpotlight";
-import { Bell, X } from "lucide-react";
+import OnboardingFlow from "@/components/chat/OnboardingFlow";
 
 const Index = () => {
   const location = useLocation();
@@ -38,7 +38,7 @@ const Index = () => {
   const [activeSection, setActiveSection] = useState<NavSection>("streams");
   const [showGroups, setShowGroups] = useState(false);
   const [username, setUsername] = useState<string>("");
-  const [showPushPrompt, setShowPushPrompt] = useState(false);
+  const [onboardingDone, setOnboardingDone] = useState(false);
 
   const currentUserId = session?.user?.id;
   const {
@@ -111,32 +111,8 @@ const Index = () => {
     if (currentUserId) {
       syncPush(currentUserId);
       runAutoCleanup(currentUserId);
-
-      if (typeof window !== "undefined" && "Notification" in window && Notification.permission !== "granted") {
-        setShowPushPrompt(true);
-      }
     }
   }, [currentUserId]);
-
-  const handleEnablePushNotification = async () => {
-    if (!currentUserId) return;
-
-    if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "denied") {
-      toast.error(
-        "Chrome me Notifications Blocked hain! Unlock karne ke liye: 1) Address bar me 🔒 Lock icon tap karein 2) Permissions me jayein 3) Notifications ko Allow karke page refresh karein.",
-        { duration: 9000 }
-      );
-      return;
-    }
-
-    const ok = await enablePush(currentUserId);
-    if (ok) {
-      setShowPushPrompt(false);
-      toast.success("Notifications active! 🔔 Ab call aur messages background me aayenge.");
-    } else {
-      toast.error("Permission nahi mili. Browser ke lock icon se Notifications Allow karein.");
-    }
-  };
 
   // Remote Logout Listener
   useEffect(() => {
@@ -337,6 +313,19 @@ const Index = () => {
 
   if (!session) return <BuzzLanding page={location.pathname} />;
 
+  const needsOnboarding =
+    !onboardingDone && session.user.user_metadata?.onboarding_completed !== true;
+
+  if (needsOnboarding) {
+    return (
+      <OnboardingFlow
+        userId={session.user.id}
+        username={username || session.user.user_metadata?.username || "user"}
+        onComplete={() => setOnboardingDone(true)}
+      />
+    );
+  }
+
   const isMobileChatOpen = (!!activeChatId || !!activeGroupId) && isStreamsSection;
 
   return (
@@ -421,140 +410,6 @@ const Index = () => {
             isMobileChatOpen ? "hidden lg:block" : "block"
           }`}
         >
-                    {/* Sleek Modern Permissions Opt-in Card */}
-          {showPushPrompt && (
-            <div className="relative z-50 m-3 overflow-hidden rounded-2xl border-2 border-[#0a0a0a] bg-[#fffbec] p-3.5 shadow-[0_4px_0_0_#0a0a0a]">
-              {/* 🇮🇳 Top Tiranga Accent */}
-              <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#FF9933] via-white to-[#138808]" />
-
-              <div className="flex items-start gap-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-[#0a0a0a] bg-[#FCE314] text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a]">
-                  <Bell className="h-4 w-4 animate-bounce" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h4 className="text-xs font-black text-[#0a0a0a] tracking-tight">
-                    Allow Calls & Message Alerts
-                  </h4>
-                  <p className="mt-0.5 text-[11px] font-medium leading-snug text-[#4b4b46]">
-                    Get instant background ringtones & notifications even when Buzz is closed.
-                  </p>
-                </div>
-                <button
-                  onClick={() => setShowPushPrompt(false)}
-                  className="shrink-0 p-1 rounded-lg text-[#0a0a0a]/60 hover:text-[#0a0a0a] hover:bg-black/5"
-                  aria-label="Dismiss"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              <div className="mt-3 flex items-center gap-2">
-                <button
-                  onClick={handleEnablePushNotification}
-                  className="flex-1 rounded-xl border-2 border-[#0a0a0a] bg-[#FCE314] py-2 text-center text-xs font-black text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a] hover:bg-[#ebd30e] active:translate-y-0.5 transition-all"
-                >
-                  Turn On Notifications 🔔
-                </button>
-                <button
-                  onClick={() => setShowPushPrompt(false)}
-                  className="rounded-xl border-2 border-[#0a0a0a] bg-white px-3 py-2 text-xs font-bold text-[#0a0a0a] shadow-[0_2px_0_0_#0a0a0a] hover:bg-gray-50 active:translate-y-0.5 transition-all"
-                >
-                  Later
-                </button>
-              </div>
-            </div>
-          )}
-          
-          {isStreamsSection ? (
-            showGroups ? (
-              <GroupSidebar
-                groups={groups}
-                activeGroupId={activeGroupId}
-                onSelectGroup={handleSelectGroup}
-                onCreateGroup={handleCreateGroup}
-                onBack={() => setShowGroups(false)}
-              />
-            ) : (
-              <ChatSidebar
-                threads={threads}
-                profiles={profiles}
-                activeChatId={activeChatId}
-                onSelectChat={setActiveChatId}
-                onStartChat={handleStartChat}
-                username={username}
-                onNavigate={handleNavigate}
-                onToggleGroups={handleToggleGroups}
-                onClearChat={clearChat}
-                onDeleteChat={deleteChat}
-              />
-            )
-          ) : (
-            <SectionPanel
-              section={activeSection}
-              onBack={() => setActiveSection("streams")}
-              username={username}
-              currentUserId={currentUserId}
-              onStartChat={handleStartChat}
-              moments={moments}
-              onPostMoment={postMoment}
-              onDeleteMoment={deleteMoment}
-              onRecordView={recordView}
-              groups={groups}
-              onCreateGroup={handleCreateGroup}
-              onSelectGroup={handleSelectGroup}
-              onStartCall={handleStartCall}
-            />
-          )}
-        </div>
-
-        {/* Right panel */}
-        <div className={`h-full min-w-0 flex-1 ${isMobileChatOpen ? "block" : "hidden lg:block"}`}>
-          {isStreamsSection && activeGroupId && activeGroup ? (
-            <GroupChatWindow
-              group={activeGroup}
-              currentUserId={session.user.id}
-              profiles={profiles}
-              onSendMessage={sendGroupMessage}
-              fetchMessages={fetchGroupMessages}
-              fetchMembers={fetchGroupMembers}
-              onAddMember={addMember}
-              onRemoveMember={removeMember}
-              onUpdateMemberRole={updateMemberRole}
-              onUpdateGroupInfo={updateGroupInfo}
-              onDeleteGroup={handleDeleteGroup}
-              onStartCall={handleStartCall}
-              onStartGroupCall={(type) => handleStartGroupCall(activeGroup.id, activeGroup.name, type)}
-              onBack={() => setActiveGroupId(null)}
-              onDeleteMessage={deleteGroupMessage}
-            />
-          ) : isStreamsSection && activeThread ? (
-            <ChatWindow
-              thread={activeThread}
-              currentUserId={session.user.id}
-              onSendMessage={handleSendMessage}
-              profiles={profiles}
-              onDeleteMessage={deleteMessage}
-              onEditMessage={editMessage}
-              onTyping={sendTyping}
-              isOtherTyping={isOtherTyping}
-              onBack={() => setActiveChatId(null)}
-              onStartCall={handleStartCall}
-              onClearChat={clearChat}
-              onDeleteChat={deleteChat}
-            />
-         ) : (
-            <EmptyChat
-              section={activeSection}
-              username={username}
-              onNavigate={handleNavigate}
-            />
-          )}
-        </div>
-
-        {/* Mobile bottom nav */}
-        {!isMobileChatOpen && (
-          <MobileBottomNav active={activeSection} onNavigate={handleNavigate} unreadCount={totalUnread} />
-        )}
       </div>
     </ChatThemeProvider>
   );
