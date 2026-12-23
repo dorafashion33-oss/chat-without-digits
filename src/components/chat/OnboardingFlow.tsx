@@ -1,114 +1,555 @@
-import { useState } from "react";
-import { MessageCircle, CircleDot, Phone, ArrowRight, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  Bell,
+  Mic,
+  Camera,
+  CheckCircle2,
+  Loader2,
+  ArrowRight,
+  Lock,
+  User,
+  Shield,
+  QrCode,
+  Copy,
+  Check,
+  AlertCircle,
+  RefreshCw,
+} from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { enablePush } from "@/lib/push";
+
+type PermState = "idle" | "loading" | "granted" | "denied" | "unsupported";
+type PermKey = "notifications" | "microphone" | "camera";
 
 interface OnboardingFlowProps {
-  onComplete: (username: string) => void;
+  userId: string;
+  username: string;
+  onComplete: () => void;
 }
 
-const OnboardingFlow = ({ onComplete }: OnboardingFlowProps) => {
-  const [step, setStep] = useState(0);
-  const [username, setUsername] = useState("");
-  const [error, setError] = useState("");
+const TOTAL_STEPS = 7;
 
-  const validateUsername = (val: string) => {
-    if (val.length < 3) return "Username must be at least 3 characters";
-    if (!/^[a-zA-Z0-9_]+$/.test(val)) return "Only letters, numbers, and underscores";
-    return "";
+const OnboardingFlow = ({ userId, username, onComplete }: OnboardingFlowProps) => {
+  const [step, setStep] = useState(0);
+  const [permStatus, setPermStatus] = useState<Record<PermKey, PermState>>({
+    notifications: "idle",
+    microphone: "idle",
+    camera: "idle",
+  });
+  const [permError, setPermError] = useState("");
+
+  // Step 3: Profile
+  const [displayName, setDisplayName] = useState(username);
+  const [about, setAbout] = useState("Hey there! I am using Buzz.");
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  // Step 4: Privacy
+  const [ghostMode, setGhostMode] = useState(false);
+  const [retention, setRetention] = useState<"forever" | "30d" | "7d">("forever");
+
+  // Step 5: Identity share
+  const [copied, setCopied] = useState(false);
+  const profileUrl = `https://buzzofficial.vercel.app/${encodeURIComponent(username)}`;
+
+  // Step 6: Optional App Lock PIN + Final finish
+  const [pin, setPin] = useState("");
+  const [finishing, setFinishing] = useState(false);
+
+  // Check real current browser permission states on mount
+  const checkExistingPermissions = async () => {
+    const next: Record<PermKey, PermState> = {
+      notifications: "idle",
+      microphone: "idle",
+      camera: "idle",
+    };
+
+    if (typeof window !== "undefined" && "Notification" in window) {
+      if (Notification.permission === "granted") next.notifications = "granted";
+      else if (Notification.permission === "denied") next.notifications = "denied";
+    } else {
+      next.notifications = "unsupported";
+    }
+
+    if (navigator.permissions?.query) {
+      try {
+        const mic = await navigator.permissions.query({ name: "microphone" as PermissionName });
+        if (mic.state === "granted") next.microphone = "granted";
+        else if (mic.state === "denied") next.microphone = "denied";
+      } catch {
+        // Safari/older browsers fallback to idle
+      }
+      try {
+        const cam = await navigator.permissions.query({ name: "camera" as PermissionName });
+        if (cam.state === "granted") next.camera = "granted";
+        else if (cam.state === "denied") next.camera = "denied";
+      } catch {
+        // Safari/older browsers fallback to idle
+      }
+    }
+
+    setPermStatus(next);
   };
 
-  const handleNext = () => {
-    if (step === 1) {
-      const err = validateUsername(username);
-      if (err) { setError(err); return; }
-    }
-    if (step === 2) {
-      onComplete(username);
+  useEffect(() => {
+    void checkExistingPermissions();
+  }, []);
+
+  const requestNotification = async () => {
+    setPermError("");
+    setPermStatus((p) => ({ ...p, notifications: "loading" }));
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      setPermStatus((p) => ({ ...p, notifications: "unsupported" }));
+      setPermError("Is browser me Notifications support nahi hai. Chrome/Edge ya latest mobile browser use karein.");
       return;
     }
-    setStep(step + 1);
+
+    const ok = await enablePush(userId);
+    if (Notification.permission === "granted") {
+      setPermStatus((p) => ({ ...p, notifications: "granted" }));
+      if (!ok) {
+        toast.info("Notification permission mil gayi. Push sync background me dobara try hoga.");
+      }
+    } else if (Notification.permission === "denied") {
+      setPermStatus((p) => ({ ...p, notifications: "denied" }));
+      setPermError("Notifications blocked hain. Address bar ke lock icon se Allow karein aur 'Check Again' dabayein.");
+    } else {
+      setPermStatus((p) => ({ ...p, notifications: "idle" }));
+      setPermError("Aage badhne ke liye Notifications ko Allow karna zaroori hai.");
+    }
   };
 
-  const features = [
-    { icon: MessageCircle, label: "Streams", desc: "Real-time messaging with smart filters", color: "text-teal-500", bg: "bg-teal-500/15" },
-    { icon: CircleDot, label: "Moments", desc: "Share 24-hour stories with friends", color: "text-orange-500", bg: "bg-orange-500/15" },
-    { icon: Phone, label: "Connect", desc: "Voice & video calls with quick dial", color: "text-blue-500", bg: "bg-blue-500/15" },
-  ];
+  const requestMedia = async (key: "microphone" | "camera") => {
+    setPermError("");
+    setPermStatus((p) => ({ ...p, [key]: "loading" }));
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setPermStatus((p) => ({ ...p, [key]: "unsupported" }));
+      setPermError(`Is browser me ${key} access available nahi hai.`);
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia(
+        key === "microphone" ? { audio: true } : { video: true }
+      );
+      // Verify milte hi hardware track turant band karein
+      stream.getTracks().forEach((t) => t.stop());
+      setPermStatus((p) => ({ ...p, [key]: "granted" }));
+    } catch {
+      setPermStatus((p) => ({ ...p, [key]: "denied" }));
+      setPermError(
+        `${key === "microphone" ? "Microphone" : "Camera"} permission deny hui hai. Address bar ke lock icon se Allow karke 'Check Again' dabayein.`
+      );
+    }
+  };
+
+  const handleCheckAgain = async (key: PermKey) => {
+    setPermError("");
+    if (key === "notifications") {
+      await checkExistingPermissions();
+      if (Notification.permission !== "granted") {
+        setPermError("Notifications abhi bhi allowed nahi hain.");
+      }
+      return;
+    }
+    await requestMedia(key);
+  };
+
+  const saveProfileAndNext = async () => {
+    const cleanName = displayName.trim();
+    if (cleanName.length < 2) {
+      toast.error("Display name kam se kam 2 letters ka hona chahiye.");
+      return;
+    }
+
+    setSavingProfile(true);
+    try {
+      const { error } = await supabase
+        .from("profiles")
+        .update({
+          display_name: cleanName,
+          about: about.trim() || "Hey there! I am using Buzz.",
+        })
+        .eq("user_id", userId);
+
+      if (error) {
+        toast.error("Profile save nahi ho paya. Dobara try karein.");
+        return;
+      }
+      setStep(4);
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const savePrivacyAndNext = () => {
+    localStorage.setItem("buzz:ghost_mode", ghostMode ? "1" : "0");
+    localStorage.setItem("buzz:retention-policy", retention);
+    window.dispatchEvent(new Event("buzz:ghost-mode-change"));
+    setStep(5);
+  };
+
+  const copyProfileLink = async () => {
+    try {
+      await navigator.clipboard.writeText(profileUrl);
+      setCopied(true);
+      toast.success("Buzz link copy ho gaya!");
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error("Link copy nahi ho paya.");
+    }
+  };
+
+  const handleFinish = async () => {
+    const cleanPin = pin.trim();
+    if (cleanPin.length > 0 && !/^\d{4}$/.test(cleanPin)) {
+      toast.error("App Lock PIN exactly 4 digits ka hona chahiye (ya khali chhod dein).");
+      return;
+    }
+
+    setFinishing(true);
+    try {
+      if (cleanPin.length === 4) {
+        localStorage.setItem("buzz:app-lock-pin", cleanPin);
+      }
+      const { error } = await supabase.auth.updateUser({
+        data: { onboarding_completed: true },
+      });
+
+      if (error) {
+        toast.error("Setup save nahi ho paya. Dobara try karein.");
+        return;
+      }
+
+      toast.success("Account setup complete! Welcome to Buzz.");
+      onComplete();
+    } finally {
+      setFinishing(false);
+    }
+  };
+
+  const permConfig: Record<
+    PermKey,
+    { title: string; desc: string; icon: typeof Bell; onAllow: () => Promise<void> }
+  > = {
+    notifications: {
+      title: "Allow Notifications",
+      desc: "Calls aur naye messages ke instant alerts pane ke liye notifications allow karna zaroori hai.",
+      icon: Bell,
+      onAllow: requestNotification,
+    },
+    microphone: {
+      title: "Allow Microphone",
+      desc: "Voice messages aur voice/video calls ke liye microphone access zaroori hai.",
+      icon: Mic,
+      onAllow: () => requestMedia("microphone"),
+    },
+    camera: {
+      title: "Allow Camera",
+      desc: "Video calls, QR scanning aur Moments ke liye camera access zaroori hai.",
+      icon: Camera,
+      onAllow: () => requestMedia("camera"),
+    },
+  };
+
+  const currentPermKey: PermKey | null =
+    step === 0 ? "notifications" : step === 1 ? "microphone" : step === 2 ? "camera" : null;
 
   return (
-    <div className="flex h-screen w-full items-center justify-center bg-background p-6">
-      <div className="w-full max-w-md animate-fade-in">
-        {step === 0 && (
-          <div className="flex flex-col items-center text-center">
-            <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-2xl bg-primary text-3xl font-bold text-primary-foreground animate-scale-in shadow-lg">
-              B
-            </div>
-            <h1 className="text-3xl font-bold text-foreground">Welcome to <span className="text-primary">Buzz</span></h1>
-            <p className="mt-3 text-muted-foreground">Your smart communication platform for 2026 and beyond</p>
-            <div className="mt-2 flex items-center gap-1 text-primary">
-              <Sparkles className="h-4 w-4" />
-              <span className="text-sm font-medium">Encrypted · Fast · Beautiful</span>
-            </div>
+    <div className="flex min-h-dvh w-full items-center justify-center bg-[#fffbec] bz-grid-paper p-4">
+      <div className="w-full max-w-md rounded-3xl border-4 border-[#0a0a0a] bg-white p-6 shadow-[0_10px_0_0_#0a0a0a]">
+        {/* Progress Bar */}
+        <div className="mb-6">
+          <div className="flex items-center justify-between text-[11px] font-black uppercase tracking-wider text-[#5b5b55]">
+            <span>Account Setup</span>
+            <span>
+              Step {step + 1} / {TOTAL_STEPS}
+            </span>
           </div>
-        )}
-
-        {step === 1 && (
-          <div className="flex flex-col items-center text-center">
-            <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-primary/15 text-primary">
-              <span className="text-2xl font-bold">@</span>
-            </div>
-            <h2 className="text-2xl font-bold text-foreground">Choose your username</h2>
-            <p className="mt-2 text-sm text-muted-foreground">This is how others will find you on Buzz</p>
-            <div className="mt-6 w-full">
-              <input
-                type="text"
-                value={username}
-                onChange={(e) => { setUsername(e.target.value); setError(""); }}
-                placeholder="e.g. coolbuzzer"
-                className="w-full rounded-xl border border-border bg-secondary px-4 py-3 text-center text-base outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 placeholder:text-muted-foreground"
-                autoFocus
-                onKeyDown={(e) => e.key === "Enter" && handleNext()}
-              />
-              {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
-            </div>
+          <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full border-2 border-[#0a0a0a] bg-[#f4f4ee]">
+            <div
+              className="h-full bg-[#0a0a0a] transition-all duration-300"
+              style={{ width: `${((step + 1) / TOTAL_STEPS) * 100}%` }}
+            />
           </div>
-        )}
-
-        {step === 2 && (
-          <div className="flex flex-col items-center text-center">
-            <h2 className="text-2xl font-bold text-foreground">Hey, @{username}! 🎉</h2>
-            <p className="mt-2 text-sm text-muted-foreground">Here's what you can do on Buzz</p>
-            <div className="mt-6 w-full space-y-3">
-              {features.map((f, i) => {
-                const Icon = f.icon;
-                return (
-                  <div key={i} className="flex items-center gap-3 rounded-xl border border-border p-3.5 text-left animate-fade-in" style={{ animationDelay: `${i * 100}ms` }}>
-                    <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${f.bg}`}>
-                      <Icon className={`h-5 w-5 ${f.color}`} />
-                    </div>
-                    <div>
-                      <p className="text-sm font-semibold text-foreground">{f.label}</p>
-                      <p className="text-xs text-muted-foreground">{f.desc}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        <button
-          onClick={handleNext}
-          className="mt-8 flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3.5 text-sm font-semibold text-primary-foreground shadow-lg transition-all hover:opacity-90 active:scale-[0.98]"
-        >
-          {step === 2 ? "Start Buzzing" : "Continue"}
-          <ArrowRight className="h-4 w-4" />
-        </button>
-
-        <div className="mt-5 flex justify-center gap-2">
-          {[0, 1, 2].map((s) => (
-            <div key={s} className={`h-2 rounded-full transition-all duration-300 ${s === step ? "w-6 bg-primary" : "w-2 bg-muted-foreground/30"}`} />
-          ))}
         </div>
+
+        {/* STEPS 0, 1, 2: Mandatory Permissions Gate */}
+        {currentPermKey && (() => {
+          const cfg = permConfig[currentPermKey];
+          const Icon = cfg.icon;
+          const status = permStatus[currentPermKey];
+          const isGranted = status === "granted";
+          const isLoading = status === "loading";
+          const isBlocked = status === "denied" || status === "unsupported";
+
+          return (
+            <div className="text-center">
+              <div
+                className={`mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-2xl border-3 border-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a] transition-colors ${
+                  isGranted ? "bg-emerald-400 text-[#0a0a0a]" : "bg-[#FFF6B8] text-[#0a0a0a]"
+                }`}
+              >
+                {isLoading ? (
+                  <Loader2 className="h-9 w-9 animate-spin" />
+                ) : isGranted ? (
+                  <CheckCircle2 className="h-9 w-9" />
+                ) : (
+                  <Icon className="h-9 w-9" />
+                )}
+              </div>
+
+              <h2 className="text-xl font-black text-[#0a0a0a]">{cfg.title}</h2>
+              <p className="mt-2 text-xs font-medium leading-relaxed text-[#5b5b55]">{cfg.desc}</p>
+
+              <div className="mt-4 rounded-xl border-2 border-[#0a0a0a]/15 bg-[#f9f9f5] px-3 py-2 text-[11px] font-bold text-[#0a0a0a]">
+                {isGranted
+                  ? "Permission Allowed ✓ — Ab aap Next par ja sakte hain."
+                  : "Mandatory Step: Permission allow kiye bina aage nahi badh sakte."}
+              </div>
+
+              {permError && !isGranted && (
+                <div className="mt-3 flex items-start gap-2 rounded-xl border-2 border-red-600 bg-red-50 p-3 text-left text-[11px] font-semibold text-red-700">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{permError}</span>
+                </div>
+              )}
+
+              <div className="mt-6 space-y-2.5">
+                {!isGranted && !isBlocked && (
+                  <button
+                    type="button"
+                    onClick={cfg.onAllow}
+                    disabled={isLoading}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#0a0a0a] bg-[#0a0a0a] py-3 text-xs font-black text-white shadow-[0_4px_0_0_rgba(0,0,0,0.2)] disabled:opacity-60"
+                  >
+                    {isLoading ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Permission check ho rahi hai...
+                      </>
+                    ) : (
+                      <>Allow {currentPermKey.charAt(0).toUpperCase() + currentPermKey.slice(1)}</>
+                    )}
+                  </button>
+                )}
+
+                {isBlocked && (
+                  <button
+                    type="button"
+                    onClick={() => handleCheckAgain(currentPermKey)}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#0a0a0a] bg-[#FFF6B8] py-3 text-xs font-black text-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a]"
+                  >
+                    <RefreshCw className="h-4 w-4" />
+                    Check Again
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  disabled={!isGranted}
+                  onClick={() => {
+                    setPermError("");
+                    setStep((s) => s + 1);
+                  }}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#0a0a0a] bg-emerald-400 py-3 text-xs font-black text-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a] disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-500 disabled:shadow-none"
+                >
+                  Next
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* STEP 3: Profile Setup */}
+        {step === 3 && (
+          <div>
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-[#0a0a0a] bg-[#FFF6B8]">
+              <User className="h-7 w-7 text-[#0a0a0a]" />
+            </div>
+            <h2 className="text-center text-xl font-black text-[#0a0a0a]">Set up your profile</h2>
+            <p className="mt-1 text-center text-xs text-[#5b5b55]">
+              Log aapko @{username} ke sath is naam se dekhenge
+            </p>
+
+            <div className="mt-5 space-y-3">
+              <div>
+                <label className="mb-1 block text-[11px] font-black uppercase text-[#0a0a0a]">
+                  Display Name
+                </label>
+                <input
+                  type="text"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  className="w-full rounded-xl border-2 border-[#0a0a0a] bg-white px-3.5 py-2.5 text-sm font-bold text-[#0a0a0a] outline-none"
+                  placeholder="Your name"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-black uppercase text-[#0a0a0a]">
+                  About / Bio
+                </label>
+                <textarea
+                  value={about}
+                  onChange={(e) => setAbout(e.target.value)}
+                  rows={2}
+                  className="w-full resize-none rounded-xl border-2 border-[#0a0a0a] bg-white px-3.5 py-2.5 text-xs font-medium text-[#0a0a0a] outline-none"
+                  placeholder="Write a short bio..."
+                />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={saveProfileAndNext}
+              disabled={savingProfile}
+              className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#0a0a0a] bg-[#0a0a0a] py-3 text-xs font-black text-white disabled:opacity-60"
+            >
+              {savingProfile ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              Save & Next
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
+        {/* STEP 4: Privacy & Control */}
+        {step === 4 && (
+          <div>
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-[#0a0a0a] bg-[#FFF6B8]">
+              <Shield className="h-7 w-7 text-[#0a0a0a]" />
+            </div>
+            <h2 className="text-center text-xl font-black text-[#0a0a0a]">Privacy preferences</h2>
+            <p className="mt-1 text-center text-xs text-[#5b5b55]">
+              Apna visibility aur message retention abhi choose karein
+            </p>
+
+            <div className="mt-5 space-y-3">
+              <button
+                type="button"
+                onClick={() => setGhostMode((v) => !v)}
+                className="flex w-full items-center justify-between rounded-xl border-2 border-[#0a0a0a] bg-[#f9f9f5] p-3 text-left"
+              >
+                <div>
+                  <p className="text-xs font-black text-[#0a0a0a]">Ghost Mode</p>
+                  <p className="text-[11px] text-[#5b5b55]">
+                    Online status, typing aur read ticks hide rakhein
+                  </p>
+                </div>
+                <span
+                  className={`rounded-lg border-2 border-[#0a0a0a] px-2.5 py-1 text-[10px] font-black ${
+                    ghostMode ? "bg-[#0a0a0a] text-white" : "bg-white text-[#0a0a0a]"
+                  }`}
+                >
+                  {ghostMode ? "ON" : "OFF"}
+                </span>
+              </button>
+
+              <div className="rounded-xl border-2 border-[#0a0a0a] bg-[#f9f9f5] p-3">
+                <p className="text-xs font-black text-[#0a0a0a]">Message Retention</p>
+                <div className="mt-2 grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      { id: "forever", label: "Forever" },
+                      { id: "30d", label: "30 Days" },
+                      { id: "7d", label: "7 Days" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setRetention(opt.id)}
+                      className={`rounded-lg border-2 border-[#0a0a0a] py-1.5 text-[11px] font-black ${
+                        retention === opt.id ? "bg-[#0a0a0a] text-white" : "bg-white text-[#0a0a0a]"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={savePrivacyAndNext}
+              className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#0a0a0a] bg-[#0a0a0a] py-3 text-xs font-black text-white"
+            >
+              Next
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
+        {/* STEP 5: Buzz Identity & QR */}
+        {step === 5 && (
+          <div className="text-center">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-[#0a0a0a] bg-[#FFF6B8]">
+              <QrCode className="h-6 w-6 text-[#0a0a0a]" />
+            </div>
+            <h2 className="text-xl font-black text-[#0a0a0a]">Your Buzz Identity</h2>
+            <p className="mt-1 text-xs text-[#5b5b55]">
+              Phone number share kiye bina apna QR ya link friends ko bhejein
+            </p>
+
+            <div className="mx-auto mt-4 inline-block rounded-2xl border-2 border-[#0a0a0a] bg-white p-4 shadow-[0_4px_0_0_#0a0a0a]">
+              <QRCodeSVG value={profileUrl} size={148} />
+            </div>
+
+            <p className="mt-3 font-mono text-xs font-bold text-[#0a0a0a]">@{username}</p>
+            <button
+              type="button"
+              onClick={copyProfileLink}
+              className="mt-2 inline-flex items-center gap-1.5 rounded-lg border-2 border-[#0a0a0a] bg-[#FFF6B8] px-3 py-1.5 text-[11px] font-black text-[#0a0a0a]"
+            >
+              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? "Copied!" : "Copy Buzz Link"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setStep(6)}
+              className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#0a0a0a] bg-[#0a0a0a] py-3 text-xs font-black text-white"
+            >
+              Next
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
+        {/* STEP 6: Security & Finish */}
+        {step === 6 && (
+          <div className="text-center">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-[#0a0a0a] bg-[#FFF6B8]">
+              <Lock className="h-7 w-7 text-[#0a0a0a]" />
+            </div>
+            <h2 className="text-xl font-black text-[#0a0a0a]">Final Security Step</h2>
+            <p className="mt-1 text-xs text-[#5b5b55]">
+              Chahein toh 4-digit App Lock PIN set karein (optional)
+            </p>
+
+            <input
+              type="password"
+              inputMode="numeric"
+              maxLength={4}
+              value={pin}
+              onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
+              placeholder="•••• (Optional)"
+              className="mt-5 w-full rounded-xl border-2 border-[#0a0a0a] bg-white px-4 py-3 text-center font-mono text-lg font-black tracking-[0.5em] text-[#0a0a0a] outline-none"
+            />
+
+            <button
+              type="button"
+              onClick={handleFinish}
+              disabled={finishing}
+              className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#0a0a0a] bg-emerald-400 py-3.5 text-xs font-black text-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a] disabled:opacity-60"
+            >
+              {finishing ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+              Finish Account Creation
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
