@@ -136,13 +136,6 @@ export function useRealtimeMessages(currentUserId: string | undefined) {
         .select("*")
         .in("user_id", neededIds);
       if (data) profsData = data;
-    } else {
-      const { data } = await supabase
-        .from("profiles")
-        .select("*")
-        .neq("user_id", currentUserId)
-        .limit(50);
-      if (data) profsData = data;
     }
 
     const pMap = new Map<string, DbProfile>();
