@@ -25,6 +25,7 @@ interface ChatSidebarProps {
   onStartChat: (userId: string) => void;
   onToggleGroups?: () => void;
   username?: string;
+  currentUserId?: string;
   onNavigate?: (section: NavSection) => void;
   onClearChat?: (chatId: string) => void;
   onDeleteChat?: (chatId: string) => void;
@@ -55,6 +56,7 @@ const ChatSidebar = ({
   onSelectChat,
   onStartChat,
   username,
+  currentUserId,
   onNavigate,
   onToggleGroups,
   onClearChat,
@@ -882,6 +884,7 @@ const ChatSidebar = ({
         open={showNewChat}
         onOpenChange={setShowNewChat}
         profiles={profiles}
+        currentUserId={currentUserId}
         onSelectUser={onStartChat}
       />
     </div>
