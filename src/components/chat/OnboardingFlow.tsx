@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Bell,
   Mic,
@@ -13,7 +13,9 @@ import {
   Copy,
   Check,
   AlertCircle,
+  AlertTriangle,
   RefreshCw,
+  Upload,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
@@ -43,7 +45,10 @@ const OnboardingFlow = ({ userId, username, onComplete }: OnboardingFlowProps) =
   // Step 3: Profile
   const [displayName, setDisplayName] = useState(username);
   const [about, setAbout] = useState("Hey there! I am using Buzz.");
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Step 4: Privacy
   const [ghostMode, setGhostMode] = useState(false);
@@ -148,12 +153,60 @@ const OnboardingFlow = ({ userId, username, onComplete }: OnboardingFlowProps) =
     setPermError("");
     if (key === "notifications") {
       await checkExistingPermissions();
+      if (typeof window === "undefined" || !("Notification" in window)) {
+        setPermStatus((p) => ({ ...p, notifications: "unsupported" }));
+        setPermError("Is browser me Notifications support nahi hai. Aap aage badh sakte hain.");
+        return;
+      }
       if (Notification.permission !== "granted") {
         setPermError("Notifications abhi bhi allowed nahi hain.");
       }
       return;
     }
     await requestMedia(key);
+  };
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast.error("Sirf image file (JPG, PNG, WebP) select karein.");
+      return;
+    }
+    if (file.size > 3 * 1024 * 1024) {
+      toast.error("Photo 3 MB se chhoti honi chahiye.");
+      return;
+    }
+
+    setUploadingAvatar(true);
+    try {
+      const fileExt = file.name.split(".").pop() || "jpg";
+      const filePath = `${userId}/avatar.${fileExt}`;
+      const { error: uploadError } = await supabase.storage
+        .from("avatars")
+        .upload(filePath, file, { upsert: true });
+
+      if (uploadError) {
+        toast.error("Photo upload nahi ho payi. Dobara try karein.");
+        return;
+      }
+
+      const {
+        data: { publicUrl },
+      } = supabase.storage.from("avatars").getPublicUrl(filePath);
+      const urlWithCache = `${publicUrl}?t=${Date.now()}`;
+
+      await supabase.from("profiles").update({ avatar_url: urlWithCache }).eq("user_id", userId);
+      setAvatarUrl(urlWithCache);
+      localStorage.setItem("buzz:profile-avatar", urlWithCache);
+      localStorage.setItem(`buzz:profile-avatar-${userId}`, urlWithCache);
+      toast.success("Profile photo save ho gayi!");
+    } catch {
+      toast.error("Photo upload karte waqt error aayi.");
+    } finally {
+      setUploadingAvatar(false);
+    }
   };
 
   const saveProfileAndNext = async () => {
@@ -286,10 +339,10 @@ const OnboardingFlow = ({ userId, username, onComplete }: OnboardingFlowProps) =
           const isBlocked = status === "denied";
           const canContinue = isGranted || isUnsupported;
 
-          return (
+                    return (
             <div className="text-center">
               <div
-                className={`mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-2xl border-3 border-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a] transition-colors ${
+                className={`mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-2xl border-2 border-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a] transition-colors ${
                   isGranted ? "bg-emerald-400 text-[#0a0a0a]" : "bg-[#FFF6B8] text-[#0a0a0a]"
                 }`}
               >
@@ -308,6 +361,8 @@ const OnboardingFlow = ({ userId, username, onComplete }: OnboardingFlowProps) =
               <div className="mt-4 rounded-xl border-2 border-[#0a0a0a]/15 bg-[#f9f9f5] px-3 py-2 text-[11px] font-bold text-[#0a0a0a]">
                 {isGranted
                   ? "Permission Allowed ✓ — Ab aap Next par ja sakte hain."
+                  : isUnsupported
+                  ? "Is device/browser par yeh feature supported nahi hai — aap aage badh sakte hain."
                   : "Mandatory Step: Permission allow kiye bina aage nahi badh sakte."}
               </div>
 
@@ -319,7 +374,7 @@ const OnboardingFlow = ({ userId, username, onComplete }: OnboardingFlowProps) =
               )}
 
               <div className="mt-6 space-y-2.5">
-                {!isGranted && !isBlocked && (
+                {!isGranted && !isBlocked && !isUnsupported && (
                   <button
                     type="button"
                     onClick={cfg.onAllow}
@@ -348,16 +403,22 @@ const OnboardingFlow = ({ userId, username, onComplete }: OnboardingFlowProps) =
                   </button>
                 )}
 
+                {isUnsupported && (
+                  <p className="text-[11px] font-semibold text-[#5b5b55]">
+                    Baad me kisi supported device se is permission ko on kar sakte hain.
+                  </p>
+                )}
+
                 <button
                   type="button"
-                  disabled={!isGranted}
+                  disabled={!canContinue}
                   onClick={() => {
                     setPermError("");
                     setStep((s) => s + 1);
                   }}
                   className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#0a0a0a] bg-emerald-400 py-3 text-xs font-black text-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a] disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-500 disabled:shadow-none"
                 >
-                  Next
+                  {isUnsupported ? "Continue Without It" : "Next"}
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
@@ -366,16 +427,46 @@ const OnboardingFlow = ({ userId, username, onComplete }: OnboardingFlowProps) =
         })()}
 
         {/* STEP 3: Profile Setup */}
-        {step === 3 && (
+                {step === 3 && (
           <div>
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-[#0a0a0a] bg-[#FFF6B8]">
-              <User className="h-7 w-7 text-[#0a0a0a]" />
+            <div className="mx-auto mb-3 flex flex-col items-center">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploadingAvatar}
+                className="relative flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl border-2 border-[#0a0a0a] bg-[#FFF6B8] shadow-[0_4px_0_0_#0a0a0a] transition-transform active:translate-y-0.5"
+                title="Upload profile photo"
+              >
+                {uploadingAvatar ? (
+                  <Loader2 className="h-7 w-7 animate-spin text-[#0a0a0a]" />
+                ) : avatarUrl ? (
+                  <img src={avatarUrl} alt="Profile preview" className="h-full w-full object-cover" />
+                ) : (
+                  <User className="h-8 w-8 text-[#0a0a0a]" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploadingAvatar}
+                className="mt-2 inline-flex items-center gap-1 rounded-lg border-2 border-[#0a0a0a] bg-white px-2.5 py-1 text-[10px] font-black text-[#0a0a0a] hover:bg-[#f4f4ee] disabled:opacity-60"
+              >
+                <Upload className="h-3 w-3" />
+                {avatarUrl ? "Change Photo" : "Add Photo (Optional)"}
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleAvatarUpload}
+                className="hidden"
+              />
             </div>
+
             <h2 className="text-center text-xl font-black text-[#0a0a0a]">Set up your profile</h2>
             <p className="mt-1 text-center text-xs text-[#5b5b55]">
               Log aapko @{username} ke sath is naam se dekhenge
             </p>
-
             <div className="mt-5 space-y-3">
               <div>
                 <label className="mb-1 block text-[11px] font-black uppercase text-[#0a0a0a]">
@@ -522,7 +613,7 @@ const OnboardingFlow = ({ userId, username, onComplete }: OnboardingFlowProps) =
         )}
 
         {/* STEP 6: Security & Finish */}
-        {step === 6 && (
+                {step === 6 && (
           <div className="text-center">
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-[#0a0a0a] bg-[#FFF6B8]">
               <Lock className="h-7 w-7 text-[#0a0a0a]" />
@@ -542,11 +633,18 @@ const OnboardingFlow = ({ userId, username, onComplete }: OnboardingFlowProps) =
               className="mt-5 w-full rounded-xl border-2 border-[#0a0a0a] bg-white px-4 py-3 text-center font-mono text-lg font-black tracking-[0.5em] text-[#0a0a0a] outline-none"
             />
 
+            <div className="mt-4 flex items-start gap-2 rounded-xl border-2 border-amber-500 bg-amber-50 p-3 text-left text-[11px] font-semibold text-amber-900">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+              <span>
+                <strong>Zaroori Yaad Rakhein:</strong> Buzz phone number ya email nahi leta. Apna password safe jagah likh kar rakhein — bhoolne par account recover karna mushkil hoga.
+              </span>
+            </div>
+
             <button
               type="button"
               onClick={handleFinish}
               disabled={finishing}
-              className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#0a0a0a] bg-emerald-400 py-3.5 text-xs font-black text-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a] disabled:opacity-60"
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#0a0a0a] bg-emerald-400 py-3.5 text-xs font-black text-[#0a0a0a] shadow-[0_4px_0_0_#0a0a0a] disabled:opacity-60"
             >
               {finishing ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
               Finish Account Creation
