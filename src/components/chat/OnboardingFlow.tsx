@@ -19,7 +19,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { enablePush } from "@/lib/push";
-
+import { setupAppPin } from "./AppLockDialog";
 type PermState = "idle" | "loading" | "granted" | "denied" | "unsupported";
 type PermKey = "notifications" | "microphone" | "camera";
 
@@ -47,7 +47,7 @@ const OnboardingFlow = ({ userId, username, onComplete }: OnboardingFlowProps) =
 
   // Step 4: Privacy
   const [ghostMode, setGhostMode] = useState(false);
-  const [retention, setRetention] = useState<"forever" | "30d" | "7d">("forever");
+  const [retention, setRetention] = useState<"0" | "30" | "7">("0");
 
   // Step 5: Identity share
   const [copied, setCopied] = useState(false);
@@ -184,7 +184,7 @@ const OnboardingFlow = ({ userId, username, onComplete }: OnboardingFlowProps) =
   };
 
   const savePrivacyAndNext = () => {
-    localStorage.setItem("buzz:ghost_mode", ghostMode ? "1" : "0");
+    localStorage.setItem("buzz:ghost_mode", ghostMode ? "true" : "false");
     localStorage.setItem("buzz:retention-policy", retention);
     window.dispatchEvent(new Event("buzz:ghost-mode-change"));
     setStep(5);
@@ -211,7 +211,7 @@ const OnboardingFlow = ({ userId, username, onComplete }: OnboardingFlowProps) =
     setFinishing(true);
     try {
       if (cleanPin.length === 4) {
-        localStorage.setItem("buzz:app-lock-pin", cleanPin);
+        await setupAppPin(cleanPin);
       }
       const { error } = await supabase.auth.updateUser({
         data: { onboarding_completed: true },
@@ -282,7 +282,9 @@ const OnboardingFlow = ({ userId, username, onComplete }: OnboardingFlowProps) =
           const status = permStatus[currentPermKey];
           const isGranted = status === "granted";
           const isLoading = status === "loading";
-          const isBlocked = status === "denied" || status === "unsupported";
+          const isUnsupported = status === "unsupported";
+          const isBlocked = status === "denied";
+          const canContinue = isGranted || isUnsupported;
 
           return (
             <div className="text-center">
@@ -449,13 +451,14 @@ const OnboardingFlow = ({ userId, username, onComplete }: OnboardingFlowProps) =
               <div className="rounded-xl border-2 border-[#0a0a0a] bg-[#f9f9f5] p-3">
                 <p className="text-xs font-black text-[#0a0a0a]">Message Retention</p>
                 <div className="mt-2 grid grid-cols-3 gap-2">
-                  {(
+                 {(
                     [
-                      { id: "forever", label: "Forever" },
-                      { id: "30d", label: "30 Days" },
-                      { id: "7d", label: "7 Days" },
+                      { id: "0", label: "Forever" },
+                      { id: "30", label: "30 Days" },
+                      { id: "7", label: "7 Days" },
                     ] as const
                   ).map((opt) => (
+
                     <button
                       key={opt.id}
                       type="button"
