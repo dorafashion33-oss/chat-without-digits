@@ -28,9 +28,10 @@ const NewChatDialog = ({
   onSelect,
   onSelectUser,
 }: NewChatDialogProps) => {
-  const [search, setSearch] = useState("");
+    const [search, setSearch] = useState("");
   const [results, setResults] = useState<PublicProfileResult[]>([]);
   const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState("");
   const [showScanner, setShowScanner] = useState(false);
 
   const cleanQuery = search.trim().replace(/^@+/, "");
@@ -40,17 +41,20 @@ const NewChatDialog = ({
       setSearch("");
       setResults([]);
       setSearching(false);
+      setSearchError("");
       return;
     }
 
     if (cleanQuery.length < 2) {
       setResults([]);
       setSearching(false);
+      setSearchError("");
       return;
     }
 
     let active = true;
     setSearching(true);
+    setSearchError("");
 
     const timer = setTimeout(async () => {
       try {
@@ -69,11 +73,16 @@ const NewChatDialog = ({
 
         if (error) {
           setResults([]);
+          setSearchError("Server se connect nahi ho paya. Internet check karke dobara try karein.");
         } else {
           setResults((data as PublicProfileResult[]) || []);
+          setSearchError("");
         }
       } catch {
-        if (active) setResults([]);
+        if (active) {
+          setResults([]);
+          setSearchError("Network error aa gayi. Thodi der baad dobara search karein.");
+        }
       } finally {
         if (active) setSearching(false);
       }
@@ -90,6 +99,7 @@ const NewChatDialog = ({
   const handleClose = () => {
     setSearch("");
     setResults([]);
+    setSearchError("");
     if (onOpenChange) onOpenChange(false);
     if (onClose) onClose();
   };
@@ -171,10 +181,15 @@ const NewChatDialog = ({
                 Privacy ke liye pehle se koi user list show nahi hoti. Kam se kam 2 letters type karein ya QR scan karein.
               </p>
             </div>
-          ) : searching ? (
+                    ) : searching ? (
             <div className="py-8 text-center">
               <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-[#0a0a0a]" />
               <p className="text-xs font-bold text-[#5b5b55]">Searching @{cleanQuery}...</p>
+            </div>
+          ) : searchError ? (
+            <div className="m-2 rounded-xl border-2 border-red-600 bg-red-50 p-4 text-center">
+              <p className="text-xs font-black text-red-700">Search Failed</p>
+              <p className="mt-1 text-[11px] font-medium text-red-600">{searchError}</p>
             </div>
           ) : results.length === 0 ? (
             <div className="py-8 text-center">
